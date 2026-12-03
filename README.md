@@ -5,6 +5,8 @@
 > Projeto de portfólio de Product Management de **Josimar João**. Não é um produto em produção e não tem ligação a bancos reais nem à EMIS.
 > O banco do sandbox, **Kianda Bank**, é fictício, tal como o Banco Mulemba, as contas, os clientes e os valores. Todos os resultados vêm de **ambiente simulado**.
 
+**Demo interativa:** [jjoao1999.github.io/confirma/demo](https://jjoao1999.github.io/confirma/demo/)
+
 *English summary at the end.*
 
 ---
