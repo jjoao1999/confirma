@@ -1,0 +1,710 @@
+openapi: 3.1.0
+info:
+  title: Confirma API
+  version: 1.5.0-sandbox
+  summary: Financial Risk Intelligence Platform — sandbox Kianda Bank (fictício)
+  description: |
+    O Confirma avalia e recomenda; o banco autentica, decide e executa. O Confirma não movimenta dinheiro.
+    Implementação de referência em Java (decisão de 01/12/2026). Dados fictícios; sem integração com bancos reais ou com a EMIS.
+    Pontuações são regras explicáveis, não probabilidades de fraude. Risco elevado devolve 200 OK: estado técnico ≠ risco.
+    Se o motor estiver indisponível a API devolve 503 e nunca um ALLOW artificial.
+servers:
+  - url: https://sandbox.confirma.example/v1
+    description: Endereço ilustrativo (não ativo). Localmente, http://127.0.0.1:8081/v1
+security:
+  - oauth2: []
+tags:
+  - name: Risk
+  - name: Recipients
+  - name: Transactions
+  - name: Payments
+  - name: Fraud
+  - name: Alerts
+  - name: Health
+  - name: Console
+  - name: Notifications
+paths:
+  /risk/evaluate:
+    post:
+      tags: [Risk]
+      operationId: evaluateRisk
+      summary: Avaliar uma operação antes da execução (síncrono)
+      security: [{ oauth2: ["risk:evaluate"] }]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/ConfirmaMode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RiskEvaluationRequest' }
+            examples:
+              elevado:
+                summary: TX-000841 — exemplo da especificação (65, REVIEW)
+                value:
+                  transaction_id: TX-000841
+                  transaction_revision: 1
+                  sender_id: ACC-001
+                  recipient_id: ACC-2048
+                  amount: 250000
+                  currency: AOA
+                  channel: MOBILE_BANKING
+                  transaction_type: TRANSFER
+                  initiation_type: CUSTOMER_INITIATED
+                  timestamp: '2026-12-01T09:30:00+01:00'
+                  context:
+                    device_reference: DEV-001
+                    session_reference: SES-0841
+                    balance_ratio: 0.9
+                    device_signals: { in_call: false, remote_access: false, screen_overlay: false, sideloaded_app: false }
+      responses:
+        '200':
+          description: Avaliação (qualquer nível de risco)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiskAssessment' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409':
+          description: IDEMPOTENCY_CONFLICT (mesma chave, dados diferentes) ou REVISION_CONFLICT (alteração sem nova revisão)
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503':
+          description: ENGINE_UNAVAILABLE — aplicar a política de contingência do banco
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+  /assessments/{id}:
+    get:
+      tags: [Risk]
+      operationId: getAssessment
+      summary: Consultar uma avaliação (histórica, sem recalcular)
+      security: [{ oauth2: ["risk:read"] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, example: CFM-000001 } }
+      responses:
+        '200':
+          description: Avaliação
+          content: { application/json: { schema: { $ref: '#/components/schemas/RiskAssessment' } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /recipients/{id}/risk:
+    get:
+      tags: [Recipients]
+      operationId: getRecipientRisk
+      summary: Indicadores do destinatário (não é lista pública de suspeitos)
+      security: [{ oauth2: ["recipients:read"] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, example: ACC-2048 } }
+      responses:
+        '200':
+          description: Perfil do destinatário, só com dados da instituição autenticada
+          content: { application/json: { schema: { $ref: '#/components/schemas/RecipientRisk' } } }
+  /transactions/outcomes:
+    post:
+      tags: [Transactions]
+      operationId: postOutcome
+      summary: Comunicar a decisão do banco e o resultado financeiro
+      security: [{ oauth2: ["transactions:write"] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TransactionOutcome' } } }
+      responses:
+        '201':
+          description: Registado
+          content: { application/json: { schema: { $ref: '#/components/schemas/OutcomeAck' } } }
+        '200':
+          description: Evento repetido (event_id já recebido) — sem duplicação
+          content: { application/json: { schema: { $ref: '#/components/schemas/OutcomeAck' } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /payments/verify:
+    post:
+      tags: [Payments]
+      operationId: verifyPayment
+      summary: Verificar um pagamento na fonte bancária (não pela aparência do comprovativo)
+      security: [{ oauth2: ["payments:verify"] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PaymentVerificationRequest' } } }
+      responses:
+        '200':
+          description: Resultado. CREDITED só com confirmação bancária.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PaymentVerification' } } }
+  /fraud/reports:
+    post:
+      tags: [Fraud]
+      operationId: createFraudReport
+      summary: Registar uma denúncia (não classifica o destinatário como burlador)
+      security: [{ oauth2: ["fraud:write"] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/FraudReportRequest' } } }
+      responses:
+        '201':
+          description: Recebida, por verificar
+          content: { application/json: { schema: { $ref: '#/components/schemas/FraudReport' } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /fraud/reports/in-app:
+    post:
+      tags: [Fraud]
+      operationId: reportInApp
+      summary: Botão Denunciar na app — denúncia a partir de uma operação do próprio cliente
+      description: >-
+        O banco envia só o assessment_id da operação e o tipo de burla. A conta denunciada e a operação vêm da avaliação,
+        nunca do cliente. A denúncia fica UNVERIFIED até ser corroborada, e o cliente recebe uma notificação REPORT_RECEIVED.
+      security: [{ oauth2: ["fraud:write"] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assessment_id, fraud_type]
+              properties:
+                assessment_id: { type: string, example: CFM-000013 }
+                fraud_type: { type: string, enum: [FAKE_APP_UPDATE, SOCIAL_ENGINEERING, PHISHING, PAYMENT_REQUEST_SCAM, FAKE_PAYMENT_PROOF, COMMERCE_SCAM, MISTAKEN_TRANSFER_SCAM, ACCOUNT_TAKEOVER, OTHER] }
+      responses:
+        '201': { description: 'Denúncia criada (source IN_APP, linked_to_transaction, minutes_since_transaction)' }
+        '200': { description: 'ALREADY_REPORTED: esta operação já tinha sido denunciada' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { description: 'INVALID_FRAUD_TYPE ou REPORT_WINDOW_EXPIRED (mais de 30 dias)', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+  /fraud/reports/{id}:
+    get:
+      tags: [Fraud]
+      operationId: getFraudReport
+      security: [{ oauth2: ["fraud:write"] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Denúncia
+          content: { application/json: { schema: { $ref: '#/components/schemas/FraudReport' } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /alerts:
+    get:
+      tags: [Alerts]
+      operationId: listAlerts
+      security: [{ oauth2: ["alerts:read"] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [OPEN, IN_REVIEW, CLOSED] } }
+        - { name: priority, in: query, schema: { type: string, enum: [HIGH, MEDIUM, LOW] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Alertas da instituição autenticada
+          content: { application/json: { schema: { $ref: '#/components/schemas/AlertList' } } }
+  /console/overview:
+    get:
+      tags: [Console]
+      operationId: consoleOverview
+      summary: Indicadores da instituição (operações, recomendações, alertas e casos abertos, factores mais frequentes)
+      security: [{ consoleSession: [] }]
+      responses:
+        '200': { description: Indicadores, content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /console/alerts:
+    get:
+      tags: [Console]
+      operationId: consoleAlerts
+      security: [{ consoleSession: [] }]
+      responses:
+        '200': { description: Fila de alertas, content: { application/json: { schema: { $ref: '#/components/schemas/AlertList' } } } }
+  /console/alerts/{id}:
+    patch:
+      tags: [Console]
+      operationId: consoleUpdateAlert
+      summary: Mudar o estado de um alerta (ANALYST, RISK_MANAGER)
+      security: [{ consoleSession: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [OPEN, IN_REVIEW, CLOSED] } } } } } }
+      responses:
+        '200': { description: Alerta atualizado }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /console/recipients/{id}:
+    get:
+      tags: [Console]
+      operationId: consoleRecipient
+      summary: Perfil do destinatário, denúncias, avaliações e casos (consulta auditada)
+      security: [{ consoleSession: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Perfil } }
+  /console/recipients/{id}/network:
+    get:
+      tags: [Console]
+      operationId: consoleRecipientNetwork
+      summary: Relações financeiras a 1 nível (entradas e saídas). Uma ligação não prova fraude.
+      security: [{ consoleSession: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Rede } }
+  /console/cases:
+    get:
+      tags: [Console]
+      operationId: consoleCases
+      security: [{ consoleSession: [] }]
+      responses: { '200': { description: Casos da instituição } }
+    post:
+      tags: [Console]
+      operationId: consoleOpenCase
+      summary: Abrir caso a partir de alertas (ANALYST, RISK_MANAGER)
+      security: [{ consoleSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [recipient_id], properties: { recipient_id: { type: string }, alert_ids: { type: array, items: { type: string } }, title: { type: string }, priority: { type: string, enum: [HIGH, MEDIUM, LOW] } } }
+      responses:
+        '201': { description: Caso aberto (OPEN) }
+        '403': { $ref: '#/components/responses/Error' }
+  /console/cases/{id}:
+    get:
+      tags: [Console]
+      operationId: consoleCase
+      security: [{ consoleSession: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Caso }, '404': { $ref: '#/components/responses/Error' } }
+    patch:
+      tags: [Console]
+      operationId: consoleUpdateCase
+      summary: Estado OPEN ou IN_INVESTIGATION, ou novo responsável. Para encerrar use /outcomes.
+      security: [{ consoleSession: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { status: { type: string, enum: [OPEN, IN_INVESTIGATION] }, assigned_user_id: { type: string } } } } } }
+      responses: { '200': { description: Caso atualizado }, '409': { $ref: '#/components/responses/Error' }, '422': { $ref: '#/components/responses/Error' } }
+  /console/cases/{id}/notes:
+    post:
+      tags: [Console]
+      operationId: consoleCaseNote
+      security: [{ consoleSession: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string } } } } } }
+      responses: { '201': { description: Nota registada }, '409': { $ref: '#/components/responses/Error' } }
+  /console/cases/{id}/outcomes:
+    post:
+      tags: [Console]
+      operationId: consoleConcludeCase
+      summary: Conclusão fundamentada. CONFIRMED_FRAUD só por RISK_MANAGER; altera o estado do destinatário, nunca as regras do motor.
+      security: [{ consoleSession: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [conclusion, justification], properties: { conclusion: { type: string, enum: [CONFIRMED_FRAUD, INCONCLUSIVE, DISMISSED] }, justification: { type: string, minLength: 20 } } }
+      responses:
+        '200': { description: Caso encerrado (CLOSED) }
+        '403': { description: Confirmar fraude exige um gestor de risco, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: JUSTIFICATION_REQUIRED ou conclusão inválida, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+  /console/metrics:
+    get:
+      tags: [Console]
+      operationId: consoleMetrics
+      summary: Métricas operacionais (deteção, precisão da revisão, falsos alarmes, fricção, latência) a partir de fraud_classification
+      security: [{ consoleSession: [] }]
+      parameters:
+        - { name: mode, in: query, schema: { type: string, enum: [LIVE, SHADOW, ALL], default: ALL } }
+      responses:
+        '200': { description: Métricas, content: { application/json: { schema: { $ref: '#/components/schemas/OperationalMetrics' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /console/policies:
+    get:
+      tags: [Governance]
+      operationId: listPolicies
+      summary: Política ativa, histórico de propostas e guardrails que nenhuma política desliga
+      security: [{ consoleSession: [] }]
+      responses: { '200': { description: Políticas } }
+    post:
+      tags: [Governance]
+      operationId: proposePolicy
+      summary: Propor nova versão (ANALYST ou RISK_MANAGER), com pré-visualização do impacto
+      security: [{ consoleSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PolicyProposalRequest' }
+      responses:
+        '201': { description: Proposta criada (PROPOSED), content: { application/json: { schema: { $ref: '#/components/schemas/PolicyProposal' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { description: 'JUSTIFICATION_REQUIRED, POLICY_OUT_OF_BOUNDS, INVALID_POLICY ou NO_CHANGES', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+  /console/policies/{version}:
+    get:
+      tags: [Governance]
+      operationId: getPolicy
+      summary: Consultar uma proposta ou versão
+      security: [{ consoleSession: [] }]
+      parameters: [{ name: version, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Proposta }, '404': { $ref: '#/components/responses/Error' } }
+  /console/policies/{version}/{decision}:
+    post:
+      tags: [Governance]
+      operationId: decidePolicy
+      summary: Aprovar ou rejeitar (só RISK_MANAGER, e nunca quem propôs). A aprovação vale só para avaliações novas.
+      security: [{ consoleSession: [] }]
+      parameters:
+        - { name: version, in: path, required: true, schema: { type: string } }
+        - { name: decision, in: path, required: true, schema: { type: string, enum: [approve, reject] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [justification], properties: { justification: { type: string, minLength: 20 } } }
+      responses:
+        '200': { description: Decidida (ACTIVE ou REJECTED) }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { description: 'SELF_APPROVAL_FORBIDDEN, POLICY_NOT_PENDING ou POLICY_BASE_OUTDATED', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+  /console/audit-logs:
+    get:
+      tags: [Console]
+      operationId: consoleAuditLogs
+      summary: Auditoria só de acréscimo (RISK_MANAGER, AUDITOR)
+      security: [{ consoleSession: [] }]
+      responses: { '200': { description: Registos de auditoria }, '403': { $ref: '#/components/responses/Error' } }
+  /notifications:
+    get:
+      tags: [Notifications]
+      operationId: listNotifications
+      summary: Notificações recomendadas pelo Confirma; o banco aprova e entrega pelo seu canal autenticado
+      security: [{ oauth2: ["notifications:read"] }]
+      responses:
+        '200':
+          description: Notificações da instituição autenticada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+  /health:
+    get:
+      tags: [Health]
+      operationId: health
+      security: []
+      responses:
+        '200': { description: Serviço e motor disponíveis, content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+        '503': { description: Motor indisponível, content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+webhooks:
+  confirmaEvent:
+    post:
+      summary: Evento do Confirma para o backend do banco (Transactional Outbox, entrega pelo menos uma vez)
+      description: |
+        Eventos: risk.alert.created, recipient.risk.updated, fraud.report.updated, fraud.case.resolved,
+        security.campaign.published, notification.ready.
+        Cabeçalhos: X-Confirma-Event-Id, X-Confirma-Timestamp (segundos Unix) e
+        X-Confirma-Signature = "sha256=" + HMAC-SHA256(segredo, timestamp + "." + corpo).
+        O banco valida a assinatura em tempo constante, rejeita timestamps fora de 5 minutos e ignora event_id repetidos.
+        Respostas não-2xx são reenviadas com espera crescente; após 6 tentativas o evento fica DEAD, guardado para reenvio manual.
+      parameters:
+        - { name: X-Confirma-Event-Id, in: header, required: true, schema: { type: string } }
+        - { name: X-Confirma-Timestamp, in: header, required: true, schema: { type: string } }
+        - { name: X-Confirma-Signature, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/WebhookEvent' } } }
+      responses:
+        '200': { description: Recebido (ou já processado) }
+        '401': { description: Assinatura inválida ou timestamp fora da tolerância }
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: Na sandbox, tokens estáticos com os mesmos scopes (ex. Bearer sandbox-kianda). Produção — Client Credentials + mTLS.
+      flows:
+        clientCredentials:
+          tokenUrl: https://sandbox.confirma.example/oauth/token
+          scopes:
+            risk:evaluate: Avaliar
+            risk:read: Consultar avaliações
+            recipients:read: Consultar destinatários
+            fraud:write: Registar e consultar denúncias
+            payments:verify: Verificar pagamentos
+            transactions:write: Comunicar resultados
+            alerts:read: Consultar alertas
+            notifications:read: Consultar notificações
+    consoleSession:
+      type: http
+      scheme: bearer
+      description: Sessão de utilizador do Console com função ANALYST, RISK_MANAGER ou AUDITOR. Na sandbox, tokens estáticos (console-analista, console-gestor, console-auditor); em produção, OIDC com MFA.
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      schema: { type: string }
+      description: Mesma chave e mesmos dados devolvem a mesma avaliação; dados diferentes devolvem 409.
+    CorrelationId:
+      name: X-Correlation-ID
+      in: header
+      schema: { type: string }
+    ConfirmaMode:
+      name: X-Confirma-Mode
+      in: header
+      schema: { type: string, enum: [LIVE, SHADOW], default: LIVE }
+      description: SHADOW avalia e regista sem alertas, notificações nem mensagem ao cliente (piloto em sombra).
+  responses:
+    Error:
+      description: Erro
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+  schemas:
+    RiskEvaluationRequest:
+      type: object
+      required: [transaction_id, transaction_revision, sender_id, recipient_id, amount, currency, channel, transaction_type, initiation_type, timestamp]
+      properties:
+        transaction_id: { type: string }
+        transaction_revision: { type: integer, minimum: 1, description: Alterar montante ou destinatário exige nova revisão }
+        sender_id: { type: string, description: Conta de saída (não necessariamente quem iniciou) }
+        recipient_id: { type: string }
+        amount: { type: number, exclusiveMinimum: 0 }
+        currency: { type: string, const: AOA }
+        channel: { type: string, enum: [MOBILE_BANKING, MCX_EXPRESS, INTERNET_BANKING, ATM, POS, OTHER], description: MCX_EXPRESS apenas simulado }
+        transaction_type: { type: string, enum: [TRANSFER, PAYMENT_REQUEST, CARDLESS_WITHDRAWAL] }
+        initiation_type: { type: string, enum: [CUSTOMER_INITIATED, THIRD_PARTY_REQUEST] }
+        timestamp: { type: string, format: date-time }
+        context: { $ref: '#/components/schemas/Context' }
+    Context:
+      type: object
+      properties:
+        device_reference: { type: string }
+        session_reference: { type: string }
+        balance_ratio: { type: number, minimum: 0, description: Montante / saldo disponível (o saldo não é enviado) }
+        recipient_resolved: { type: boolean, description: false quando o banco não conseguiu identificar o destinatário → UNDETERMINED }
+        device_signals: { $ref: '#/components/schemas/DeviceSignals' }
+    DeviceSignals:
+      type: object
+      description: |
+        Calculados no telemóvel pelo SDK; só sai sim/não, nunca dados do aparelho nem o número de quem liga.
+        true, false ou null (desconhecido). Um sinal ausente nunca é tratado como "não" (RN-009).
+      properties:
+        in_call: { type: [boolean, 'null'] }
+        remote_access: { type: [boolean, 'null'] }
+        screen_overlay: { type: [boolean, 'null'] }
+        sideloaded_app: { type: [boolean, 'null'] }
+    RiskAssessment:
+      type: object
+      properties:
+        assessment_id: { type: string, example: CFM-000001 }
+        transaction_id: { type: string }
+        transaction_revision: { type: integer }
+        status: { type: string, enum: [ASSESSED] }
+        risk_score: { type: [integer, 'null'], minimum: 0, maximum: 100, description: null quando UNDETERMINED }
+        risk_level: { type: string, enum: [LOW, MODERATE, HIGH, UNKNOWN] }
+        recommendation: { type: string, enum: [ALLOW, WARN, REVIEW, UNDETERMINED] }
+        intelligence:
+          type: object
+          properties:
+            sender: { type: integer, maximum: 35 }
+            transaction: { type: integer, maximum: 25 }
+            recipient: { type: integer, maximum: 40 }
+        risk_factors: { type: array, items: { type: string }, example: [UNUSUAL_SENDER_BEHAVIOR, UNUSUAL_TRANSACTION_PATTERN, NEW_RECIPIENT, CORROBORATED_FRAUD_REPORTS, RELEVANT_CONFIRMED_INCIDENT] }
+        risk_factor_details:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              pillar: { type: string, enum: [SENDER, TRANSACTION, RECIPIENT] }
+              points: { type: integer }
+              description: { type: string }
+        precedence_rule: { type: [string, 'null'], enum: [DEVICE_COMPROMISED_REVIEW, CONFIRMED_INCIDENT_MIN_WARN, null] }
+        data_quality:
+          type: object
+          properties:
+            required_fields_complete: { type: boolean }
+            unknown_signals: { type: array, items: { type: string } }
+        presentation:
+          oneOf: [{ $ref: '#/components/schemas/Presentation' }, { type: 'null' }]
+          description: Nulo em modo SHADOW (o banco não mostra nada ao cliente)
+        mode: { type: string, enum: [LIVE, SHADOW] }
+        policy_version: { type: string, example: 1.0-sandbox, description: Versão da política que produziu esta avaliação (não muda depois) }
+        assessed_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, description: A recomendação vale só para esta revisão e durante 5 minutos }
+        processing_time_ms: { type: integer }
+    OperationalMetrics:
+      type: object
+      properties:
+        mode: { type: string }
+        assessments_total: { type: integer }
+        labelled: { type: object, properties: { fraud: { type: integer }, legitimate: { type: integer } } }
+        label_coverage: { type: [number, 'null'] }
+        friction_rate: { type: [number, 'null'], description: '% de avaliações com WARN ou REVIEW' }
+        detection_rate: { type: [number, 'null'], description: '% das burlas classificadas com WARN ou REVIEW' }
+        review_recall: { type: [number, 'null'] }
+        review_precision: { type: [number, 'null'] }
+        false_alarm_rate: { type: [number, 'null'] }
+        latency_ms: { type: object, properties: { p50: { type: integer }, p95: { type: integer } } }
+        report_delay: { type: object, description: 'Minutos entre a operação e a denúncia, por canal (IN_APP, OTHER_CHANNELS): reports, p50_minutes, p90_minutes' }
+        sample_warning: { type: [string, 'null'] }
+        policy_version: { type: string }
+    PolicyProposalRequest:
+      type: object
+      required: [changes, justification]
+      properties:
+        justification: { type: string, minLength: 20 }
+        changes:
+          type: object
+          additionalProperties: false
+          properties:
+            warn_min: { type: integer, minimum: 10, maximum: 50 }
+            review_min: { type: integer, maximum: 90, description: Pelo menos warn_min + 10 }
+            strict_device: { type: boolean }
+            merchant_exempt: { type: boolean }
+            weights: { type: object, additionalProperties: { type: integer, minimum: 0, maximum: 40 }, description: 'LINKED_APP_REPORT (v1.4) vai no máximo a 15 e está a 0 na política base' }
+    PolicyProposal:
+      type: object
+      properties:
+        version: { type: string, example: 1.1-sandbox }
+        base_version: { type: string }
+        status: { type: string, enum: [PROPOSED, ACTIVE, REJECTED, RETIRED] }
+        changes: { type: object, description: 'campo -> [antes, depois]' }
+        justification: { type: string }
+        impact_preview:
+          type: object
+          properties:
+            assessments_replayed: { type: integer }
+            before: { type: object }
+            after: { type: object }
+            changes: { type: object, description: 'ex. ALLOW->WARN: 12' }
+        proposed_by: { type: string }
+        decided_by: { type: string }
+    Presentation:
+      type: object
+      description: Smart Authorization — a direção do dinheiro é explícita mesmo com risco baixo.
+      properties:
+        operation_direction: { type: string, enum: [OUTGOING] }
+        operation_label: { type: string }
+        warning_code: { type: [string, 'null'], example: PAYMENT_NOT_RECEIPT }
+        confirmation_action: { type: string, enum: [PAY, TRANSFER] }
+        customer_message: { type: [string, 'null'], description: Em português, para o canal do banco }
+    RecipientRisk:
+      type: object
+      properties:
+        recipient_id: { type: string }
+        profile_status: { type: string, enum: [NO_KNOWN_INDICATORS, FLAGGED, UNDER_INVESTIGATION, CONFIRMED_INCIDENT, DISMISSED] }
+        risk_indicators: { type: array, items: { type: string } }
+        data_scope: { type: string, enum: [INSTITUTION_ONLY] }
+        data_quality: { type: string }
+        last_evaluated_at: { type: string, format: date-time }
+    TransactionOutcome:
+      type: object
+      required: [transaction_id, assessment_id, bank_decision, transaction_status, event_id, timestamp]
+      properties:
+        transaction_id: { type: string }
+        transaction_revision: { type: integer }
+        assessment_id: { type: string }
+        bank_decision: { type: string, enum: [APPROVE, DECLINE, HOLD] }
+        transaction_status: { type: string, enum: [EXECUTED, DECLINED, CANCELLED, FAILED, PENDING_AUTHORIZATION] }
+        intervention_applied: { type: string }
+        reason_code: { type: string }
+        fraud_classification: { type: string, enum: [CONFIRMED, SUSPECTED, INCONCLUSIVE, LEGITIMATE] }
+        event_id: { type: string }
+        timestamp: { type: string, format: date-time }
+    OutcomeAck:
+      type: object
+      properties:
+        event_id: { type: string }
+        status: { type: string, enum: [RECORDED, DUPLICATE_IGNORED] }
+    PaymentVerificationRequest:
+      type: object
+      required: [payment_reference]
+      properties:
+        payment_reference: { type: string }
+        expected_amount: { type: number }
+        currency: { type: string, const: AOA }
+        recipient_id: { type: string }
+    PaymentVerification:
+      type: object
+      properties:
+        verification_id: { type: string }
+        payment_status: { type: string, enum: [CREDITED, PENDING, NOT_FOUND, UNVERIFIED] }
+        amount_match: { type: boolean }
+        recipient_match: { type: boolean }
+        verified_amount: { type: number }
+        currency: { type: string }
+        source: { type: string, enum: [BANK_CONFIRMED, BANK_SOURCE_UNAVAILABLE] }
+        verified_at: { type: string, format: date-time }
+    FraudReportRequest:
+      type: object
+      required: [reported_account_id, fraud_type]
+      properties:
+        external_report_id: { type: string }
+        transaction_id: { type: string }
+        reported_account_id: { type: string }
+        fraud_type: { type: string, enum: [FAKE_APP_UPDATE, SOCIAL_ENGINEERING, PHISHING, PAYMENT_REQUEST_SCAM, FAKE_PAYMENT_PROOF, COMMERCE_SCAM, MISTAKEN_TRANSFER_SCAM, ACCOUNT_TAKEOVER, OTHER] }
+        description: { type: string }
+        source: { type: string }
+        reported_at: { type: string, format: date-time }
+    FraudReport:
+      type: object
+      properties:
+        report_id: { type: string }
+        external_report_id: { type: [string, 'null'] }
+        transaction_id: { type: [string, 'null'] }
+        reported_account_id: { type: string }
+        fraud_type: { type: string }
+        source: { type: [string, 'null'] }
+        status: { type: string, enum: [RECEIVED] }
+        verification_status: { type: string, enum: [UNVERIFIED, CORROBORATED, PENDING_ANALYST_REVIEW, DISMISSED], description: 'Duas denúncias de operações diferentes sobre a mesma conta → CORROBORATED (nunca fraude confirmada). Em contas estabelecidas (comerciante registado ou 8+ pagadores habituais há 14+ dias) → PENDING_ANALYST_REVIEW, até o caso ser concluído (CONFIRMED_FRAUD → CORROBORATED; DISMISSED → DISMISSED).' }
+        created_at: { type: string, format: date-time }
+    AlertList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              alert_id: { type: string }
+              assessment_id: { type: string }
+              transaction_id: { type: string }
+              priority: { type: string, enum: [HIGH, MEDIUM, LOW] }
+              status: { type: string }
+              alert_type: { type: string, enum: [TRANSACTION_RISK, DEVICE_COMPROMISE, REPORTS_ON_ESTABLISHED_ACCOUNT] }
+              recipient_id: { type: string, description: Só em REPORTS_ON_ESTABLISHED_ACCOUNT }
+              reason: { type: string, description: Só em REPORTS_ON_ESTABLISHED_ACCOUNT }
+              created_at: { type: string, format: date-time }
+        pagination:
+          type: object
+          properties:
+            has_more: { type: boolean }
+            next_cursor: { type: [string, 'null'] }
+    Notification:
+      type: object
+      properties:
+        notification_id: { type: string }
+        notification_type: { type: string, enum: [SECURITY_ALERT, PAYMENT_REQUEST, FRAUD_CAMPAIGN, TRANSACTION_RECEIVED, TRANSACTION_SENT, CASE_UPDATE] }
+        priority: { type: string, enum: [HIGH, MEDIUM, LOW] }
+        title: { type: string }
+        message: { type: string }
+        target_scope: { type: string, enum: [CUSTOMER, INSTITUTION] }
+        target_customer_id: { type: [string, 'null'] }
+        transaction_id: { type: [string, 'null'] }
+        status: { type: string, enum: [READY_FOR_DELIVERY] }
+        created_at: { type: string, format: date-time }
+    WebhookEvent:
+      type: object
+      required: [event_id, event_type, event_version, occurred_at, data]
+      properties:
+        event_id: { type: string, example: EVT-000001 }
+        event_type: { type: string, enum: [risk.alert.created, recipient.risk.updated, fraud.report.updated, fraud.case.resolved, security.campaign.published, notification.ready] }
+        event_version: { type: string, const: '1.0' }
+        occurred_at: { type: string, format: date-time }
+        data: { type: object }
+    Health:
+      type: object
+      properties:
+        status: { type: string, enum: [OK, DEGRADED] }
+        engine: { type: string, enum: [AVAILABLE, UNAVAILABLE] }
+        policy_version: { type: string }
+        api_version: { type: string }
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: INVALID_TRANSACTION_AMOUNT }
+            message: { type: string }
+            field: { type: [string, 'null'] }
+            request_id: { type: string }
+            retryable: { type: boolean }

@@ -1,0 +1,21 @@
+SIMULAÇÃO KIANDA BANK (fictício) — motor v1.0 (1.0-sandbox), semente 7777 — ambiente simulado
+
+Burlas                                                         n=  180 | WARN ou mais  80.0% | REVIEW  25.6% | UNDETERMINED  0.0%
+Legítimas normais                                              n= 5000 | WARN ou mais   3.4% | REVIEW   0.8% | UNDETERMINED  0.0%
+Legítimas atípicas                                             n=  600 | WARN ou mais   6.5% | REVIEW   0.0% | UNDETERMINED  0.0%
+
+Por grupo:
+  Legítima atípica | Comerciante com muitos clientes           n=  100 | WARN ou mais   0.0% | REVIEW   0.0% | UNDETERMINED  0.0%
+  Legítima atípica | Compra de viatura                         n=  100 | WARN ou mais  12.0% | REVIEW   0.0% | UNDETERMINED  0.0%
+  Legítima atípica | Novo telemóvel                            n=  100 | WARN ou mais  11.0% | REVIEW   0.0% | UNDETERMINED  0.0%
+  Legítima atípica | Pagamento de salários                     n=  100 | WARN ou mais   6.0% | REVIEW   0.0% | UNDETERMINED  0.0%
+  Legítima atípica | Nova conta (sem histórico)                n=  100 | WARN ou mais   0.0% | REVIEW   0.0% | UNDETERMINED  0.0%
+  Legítima atípica | Campanha comercial                        n=  100 | WARN ou mais  10.0% | REVIEW   0.0% | UNDETERMINED  0.0%
+  Burla | Falsa atualização do MCX Express                     n=   40 | WARN ou mais  97.5% | REVIEW  87.5% | UNDETERMINED  0.0%
+  Burla | Chamada falsa do banco/EMIS                          n=   45 | WARN ou mais  75.6% | REVIEW   8.9% | UNDETERMINED  0.0%
+  Burla | SMS/WhatsApp com link ou página falsa                n=   30 | WARN ou mais  93.3% | REVIEW  20.0% | UNDETERMINED  0.0%
+  Burla | Operações por autorizar                              n=   25 | WARN ou mais  72.0% | REVIEW   4.0% | UNDETERMINED  0.0%
+  Burla | Comércio / pagamento antecipado                      n=   25 | WARN ou mais  68.0% | REVIEW   0.0% | UNDETERMINED  0.0%
+  Burla | Transferência 'por engano'                           n=   15 | WARN ou mais  53.3% | REVIEW   0.0% | UNDETERMINED  0.0%
+
+Regra P0 (telemóvel comprometido -> REVIEW): 33 burlas, 41 legítimas normais

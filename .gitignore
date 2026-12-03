@@ -1,0 +1,12 @@
+# Compilação
+out/
+target/
+*.class
+# Dados gerados pela avaliação retrospetiva (regeneráveis com scripts/retrospetiva.sh)
+core/dados/
+core/resultados/
+# IDE e sistema
+.idea/
+.vscode/
+*.iml
+.DS_Store

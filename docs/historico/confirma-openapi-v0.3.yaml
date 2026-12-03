@@ -1,0 +1,661 @@
+openapi: 3.1.0
+info:
+  title: Confirma API
+  version: 0.3.0
+  summary: Camada antifraude para bancos angolanos (v0.3, calibrada em simulação)
+  description: |
+    O Confirma recebe, antes de cada operação, os sinais da operação e do telemóvel,
+    junta o que a rede sabe (beneficiário denunciado, campanha em curso) e devolve uma decisão explicada: PERMITIR, AVISAR, PAUSAR, CONFIRMAR ou BLOQUEAR.
+
+    Princípios:
+    - Sinais, nunca identidades: IBAN, telemóvel e alcunha KWiK chegam pseudónimos
+      (HMAC-SHA256 com a chave da rede). O saldo nunca é enviado.
+    - O banco decide sempre: o Confirma recomenda.
+    - Se a API não responder em 500 ms, o banco segue as suas regras (falha aberta).
+    - Pontos e limiares são hipóteses a calibrar na simulação do Kianda Bank (fictício).
+
+    Projeto de portfólio de Product Management. Não é um produto em produção.
+  contact:
+    name: Josimar João
+    url: https://josimarantoniojoao.netlify.app/
+servers:
+  - url: https://sandbox.confirma.example/v1
+    description: Sandbox da demo (Kianda Bank, dados fictícios)
+security:
+  - oauth2: []
+tags:
+  - name: Avaliações
+    description: Decisão de risco antes de executar uma operação (módulos 3 e 6)
+  - name: Contactos
+    description: Verificar se um contacto é mesmo do banco (módulo 1)
+  - name: Mensagens
+    description: Scanner de mensagens e links (módulo 2)
+  - name: Denúncias
+    description: Rede de denúncias entre bancos (módulo 4)
+  - name: Painel
+    description: Alertas e campanhas para as equipas de fraude (módulo 5)
+  - name: Sistema
+    description: Estado da API
+
+paths:
+  /avaliacoes:
+    post:
+      tags: [Avaliações]
+      operationId: criarAvaliacao
+      summary: Avaliar uma operação antes de a executar
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoAvaliacao'
+            example:
+              referencia_operacao: KB-2026-11-30-000123
+              tipo_operacao: TRANSFERENCIA
+              canal: MCX_EXPRESS
+              ordenante:
+                cliente_id: 7f3c9a2e5b1d4c8f9a0b1c2d3e4f5a6b
+              beneficiario:
+                tipo_identificador: TELEMOVEL
+                identificador_hash: b1946ac92492d2347c6235b4d2611184e8a1c7f0d3b2a9e4c6f8a7b5c3d2e1f0
+                novo_para_cliente: true
+              montante:
+                faixa: B
+                moeda: AOA
+                percentagem_saldo: MAIS_DE_80
+                multiplo_do_habitual: 2.0
+              contexto_dispositivo:
+                dispositivo_novo: true
+                horas_desde_adesao: 2
+                primeira_operacao_apos_adesao: false
+                em_chamada: false
+                app_oficial: true
+                acesso_remoto_ativo: false
+                ecra_sobreposto: false
+              autorizacao_pedida_por_terceiro: false
+              hora_local: '2026-11-30T02:14:00+01:00'
+      responses:
+        '200':
+          description: Decisão calculada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaAvaliacao'
+              example:
+                avaliacao_id: av_01JDX7Q2M8
+                decisao: CONFIRMAR
+                pontuacao: 70
+                motivos:
+                  - codigo: BENEFICIARIO_NOVO
+                    pontos: 10
+                  - codigo: PERCENTAGEM_SALDO_ALTA
+                    pontos: 20
+                  - codigo: DISPOSITIVO_NOVO
+                    pontos: 20
+                  - codigo: HORA_ATIPICA
+                    pontos: 5
+                  - codigo: ESVAZIAR_CONTA
+                    pontos: 15
+                regra_fixa_aplicada: null
+                mensagem_cliente: Vai transferir quase todo o seu saldo para alguém novo. Confirme que é mesmo isto que quer.
+                pausa_segundos: 60
+                versao_modelo: regras-v0.3
+        '400':
+          $ref: '#/components/responses/PedidoInvalido'
+        '401':
+          $ref: '#/components/responses/NaoAutorizado'
+        '429':
+          $ref: '#/components/responses/LimiteExcedido'
+
+  /decisoes-cliente:
+    post:
+      tags: [Avaliações]
+      operationId: registarDecisaoCliente
+      summary: Registar o que o cliente fez depois da pausa
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisaoCliente'
+      responses:
+        '204':
+          description: Registado
+        '400':
+          $ref: '#/components/responses/PedidoInvalido'
+        '404':
+          $ref: '#/components/responses/NaoEncontrado'
+
+  /contactos-oficiais:
+    post:
+      tags: [Contactos]
+      operationId: registarContactoOficial
+      summary: O banco regista uma chamada, SMS ou WhatsApp que fez ao cliente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactoOficial'
+      responses:
+        '201':
+          description: Contacto registado (guardado 30 dias)
+        '400':
+          $ref: '#/components/responses/PedidoInvalido'
+
+  /verificacoes-contacto:
+    post:
+      tags: [Contactos]
+      operationId: verificarContacto
+      summary: "É mesmo o meu banco?"
+      description: Procura um contacto oficial registado nos últimos 30 minutos para este cliente e canal. Nunca responde "é falso"; responde SEM_REGISTO.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoVerificacaoContacto'
+      responses:
+        '200':
+          description: Resultado da verificação
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaVerificacaoContacto'
+              example:
+                resultado: SEM_REGISTO
+                mensagem_cliente: Não encontrámos nenhum contacto do seu banco. Desligue e ligue para o número oficial.
+
+  /analises-mensagem:
+    post:
+      tags: [Mensagens]
+      operationId: analisarMensagem
+      summary: Classificar uma mensagem ou link
+      description: O texto é analisado e apagado; só o domínio e o resultado são guardados.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoAnaliseMensagem'
+      responses:
+        '200':
+          description: Resultado da análise
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaAnaliseMensagem'
+              example:
+                risco: ALTO
+                motivos: [PEDIDO_ATUALIZACAO_APP, LINK_NAO_OFICIAL, URGENCIA]
+                mensagem_cliente: O Multicaixa Express nunca pede atualização por mensagem. Atualize só na Play Store ou na App Store.
+
+  /denuncias:
+    post:
+      tags: [Denúncias]
+      operationId: criarDenuncia
+      summary: Denunciar conta, telemóvel, alcunha, link ou app
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoDenuncia'
+      responses:
+        '201':
+          description: Denúncia recebida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Denuncia'
+        '400':
+          $ref: '#/components/responses/PedidoInvalido'
+
+  /denuncias/{denuncia_id}:
+    get:
+      tags: [Denúncias]
+      operationId: obterDenuncia
+      summary: Estado de uma denúncia
+      parameters:
+        - name: denuncia_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Denúncia
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Denuncia'
+        '404':
+          $ref: '#/components/responses/NaoEncontrado'
+
+  /contestacoes:
+    post:
+      tags: [Denúncias]
+      operationId: criarContestacao
+      summary: Pedir revisão de uma denúncia feita por engano (através do banco)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoContestacao'
+      responses:
+        '202':
+          description: Contestação aceite para análise
+        '404':
+          $ref: '#/components/responses/NaoEncontrado'
+
+  /alertas:
+    get:
+      tags: [Painel]
+      operationId: listarAlertas
+      summary: Alertas e campanhas em curso
+      parameters:
+        - name: desde
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: tipo
+          in: query
+          schema:
+            $ref: '#/components/schemas/TipoAlerta'
+      responses:
+        '200':
+          description: Lista de alertas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [alertas]
+                properties:
+                  alertas:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Alerta'
+
+  /estado:
+    get:
+      tags: [Sistema]
+      operationId: obterEstado
+      summary: Saúde da API
+      security: []
+      responses:
+        '200':
+          description: API disponível
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  estado:
+                    type: string
+                    enum: [OK, DEGRADADO]
+                  versao:
+                    type: string
+
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: Client credentials por banco aderente, sempre sobre mTLS.
+      flows:
+        clientCredentials:
+          tokenUrl: https://sandbox.confirma.example/oauth/token
+          scopes: {}
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: O mesmo valor devolve sempre a mesma decisão.
+      schema:
+        type: string
+        maxLength: 64
+
+  responses:
+    PedidoInvalido:
+      description: Pedido inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+    NaoAutorizado:
+      description: Credenciais em falta ou inválidas
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+    NaoEncontrado:
+      description: Recurso não encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+    LimiteExcedido:
+      description: Demasiados pedidos
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+
+  schemas:
+    HashIdentificador:
+      type: string
+      description: HMAC-SHA256 em hexadecimal, calculado pelo banco com a chave da rede. O valor em claro nunca é enviado.
+      pattern: '^[a-f0-9]{64}$'
+
+    TipoIdentificador:
+      type: string
+      enum: [IBAN, NBA, TELEMOVEL, ALCUNHA_KWIK, EMAIL]
+
+    Canal:
+      type: string
+      enum: [APP_BANCO, MCX_EXPRESS, KWIK, BALCAO, ATM, INTERNET_BANKING]
+
+    PedidoAvaliacao:
+      type: object
+      required: [referencia_operacao, tipo_operacao, canal, ordenante, beneficiario, montante, contexto_dispositivo]
+      properties:
+        referencia_operacao:
+          type: string
+          description: Referência interna do banco
+        tipo_operacao:
+          type: string
+          enum: [TRANSFERENCIA, PAGAMENTO, AUTORIZACAO_PAGAMENTO, LEVANTAMENTO_SEM_CARTAO, LEVANTAMENTO_ATM]
+        canal:
+          $ref: '#/components/schemas/Canal'
+        ordenante:
+          type: object
+          required: [cliente_id]
+          properties:
+            cliente_id:
+              type: string
+              description: Identificador pseudónimo do cliente no banco
+        beneficiario:
+          type: object
+          required: [tipo_identificador, identificador_hash, novo_para_cliente]
+          properties:
+            tipo_identificador:
+              $ref: '#/components/schemas/TipoIdentificador'
+            identificador_hash:
+              $ref: '#/components/schemas/HashIdentificador'
+            novo_para_cliente:
+              type: boolean
+        montante:
+          type: object
+          required: [faixa, moeda, percentagem_saldo]
+          properties:
+            faixa:
+              type: string
+              description: 'A < 50 mil Kz; B 50 mil–500 mil; C 500 mil–5 M; D 5 M–50 M; E ≥ 50 M (SPTR)'
+              enum: [A, B, C, D, E]
+            moeda:
+              type: string
+              const: AOA
+            percentagem_saldo:
+              type: string
+              enum: [ATE_50, DE_50_A_80, MAIS_DE_80]
+            multiplo_do_habitual:
+              type: number
+              minimum: 0
+              description: Montante a dividir pela média das saídas do cliente nos últimos 90 dias, calculado pelo banco
+        contexto_dispositivo:
+          $ref: '#/components/schemas/ContextoDispositivo'
+        autorizacao_pedida_por_terceiro:
+          type: boolean
+          default: false
+          description: Verdadeiro quando a operação nasce de um pedido de pagamento de outra pessoa ("Operações por autorizar")
+        hora_local:
+          type: string
+          format: date-time
+
+    ContextoDispositivo:
+      type: object
+      description: Sinais verificados no telemóvel pelo SDK; só saem valores sim/não.
+      required: [dispositivo_novo]
+      properties:
+        dispositivo_novo:
+          type: boolean
+        horas_desde_adesao:
+          type: integer
+          minimum: 0
+        primeira_operacao_apos_adesao:
+          type: boolean
+        em_chamada:
+          type: boolean
+        app_oficial:
+          type: boolean
+        acesso_remoto_ativo:
+          type: boolean
+        ecra_sobreposto:
+          type: boolean
+
+    Decisao:
+      type: string
+      description: 'Limiares v0.3: 0–29 PERMITIR, 30–44 AVISAR (sem pausa), 45–59 PAUSAR, 60–79 CONFIRMAR, 80–100 BLOQUEAR'
+      enum: [PERMITIR, AVISAR, PAUSAR, CONFIRMAR, BLOQUEAR]
+
+    CodigoMotivo:
+      type: string
+      enum:
+        - BENEFICIARIO_NOVO
+        - BENEFICIARIO_DENUNCIADO
+        - BENEFICIARIO_CONFIRMADO
+        - BENEFICIARIO_CONFIRMADO_VARIOS_BANCOS
+        - CLIENTE_EM_CHAMADA
+        - DISPOSITIVO_NOVO
+        - PRIMEIRA_OPERACAO
+        - PERCENTAGEM_SALDO_ALTA
+        - PERCENTAGEM_SALDO_MEDIA
+        - MONTANTE_ACIMA_HABITUAL
+        - ACESSO_REMOTO_ATIVO
+        - ECRA_SOBREPOSTO
+        - APP_NAO_OFICIAL
+        - AUTORIZACAO_TERCEIRO
+        - CAMPANHA_ATIVA
+        - HORA_ATIPICA
+        - PADRAO_CHAMADA_FALSA
+        - ESVAZIAR_CONTA
+
+    RespostaAvaliacao:
+      type: object
+      required: [avaliacao_id, decisao, pontuacao, motivos, versao_modelo]
+      properties:
+        avaliacao_id:
+          type: string
+        decisao:
+          $ref: '#/components/schemas/Decisao'
+        pontuacao:
+          type: integer
+          minimum: 0
+          maximum: 100
+        motivos:
+          type: array
+          items:
+            type: object
+            required: [codigo, pontos]
+            properties:
+              codigo:
+                $ref: '#/components/schemas/CodigoMotivo'
+              pontos:
+                type: integer
+        regra_fixa_aplicada:
+          type: [string, 'null']
+          enum: [ACESSO_REMOTO_EM_SAIDA, BENEFICIARIO_VARIOS_BANCOS, AUTORIZACAO_TERCEIRO, SPTR_BENEFICIARIO_NOVO, null]
+        mensagem_cliente:
+          type: [string, 'null']
+        pausa_segundos:
+          type: [integer, 'null']
+        versao_modelo:
+          type: string
+
+    DecisaoCliente:
+      type: object
+      required: [avaliacao_id, escolha]
+      properties:
+        avaliacao_id:
+          type: string
+        escolha:
+          type: string
+          enum: [CANCELOU, CONTINUOU, CONFIRMOU_NOUTRO_CANAL, SEM_RESPOSTA]
+        burla_confirmada_depois:
+          type: [boolean, 'null']
+
+    ContactoOficial:
+      type: object
+      required: [cliente_id, canal, momento, referencia]
+      properties:
+        cliente_id:
+          type: string
+        canal:
+          type: string
+          enum: [CHAMADA, SMS, WHATSAPP, EMAIL]
+        momento:
+          type: string
+          format: date-time
+        referencia:
+          type: string
+          description: Código curto que o funcionário pode dizer ao cliente
+
+    PedidoVerificacaoContacto:
+      type: object
+      required: [cliente_id, canal]
+      properties:
+        cliente_id:
+          type: string
+        canal:
+          type: string
+          enum: [CHAMADA, SMS, WHATSAPP, EMAIL]
+        referencia_dita:
+          type: [string, 'null']
+
+    RespostaVerificacaoContacto:
+      type: object
+      required: [resultado, mensagem_cliente]
+      properties:
+        resultado:
+          type: string
+          enum: [CONFIRMADO_OFICIAL, SEM_REGISTO]
+        mensagem_cliente:
+          type: string
+
+    PedidoAnaliseMensagem:
+      type: object
+      required: [texto]
+      properties:
+        texto:
+          type: string
+          maxLength: 2000
+        remetente_hash:
+          $ref: '#/components/schemas/HashIdentificador'
+        canal:
+          type: string
+          enum: [SMS, WHATSAPP, NOTIFICACAO, REDE_SOCIAL, EMAIL]
+
+    RespostaAnaliseMensagem:
+      type: object
+      required: [risco, motivos]
+      properties:
+        risco:
+          type: string
+          enum: [BAIXO, MEDIO, ALTO]
+        motivos:
+          type: array
+          items:
+            type: string
+            enum: [LINK_NAO_OFICIAL, DOMINIO_DENUNCIADO, PEDIDO_CODIGO, URGENCIA, PEDIDO_ATUALIZACAO_APP, PREMIO_OU_CREDITO, CONTACTO_APOIO_NAO_OFICIAL]
+        mensagem_cliente:
+          type: string
+
+    PedidoDenuncia:
+      type: object
+      required: [tipo_alvo, vetor]
+      properties:
+        tipo_alvo:
+          type: string
+          enum: [CONTA, TELEMOVEL, ALCUNHA_KWIK, LINK, APP]
+        alvo_hash:
+          $ref: '#/components/schemas/HashIdentificador'
+        dominio:
+          type: string
+          description: Só para LINK; domínios não são dados pessoais
+        nome_app:
+          type: string
+          description: Só para APP
+        vetor:
+          type: string
+          enum: [CHAMADA_FALSA, SMS_WHATSAPP_LINK, PAGINA_FALSA, FALSA_ATUALIZACAO, AUTORIZACAO_TERCEIRO, COMERCIO, TRANSFERENCIA_POR_ENGANO, OUTRO]
+        perdeu_dinheiro:
+          type: boolean
+        origem:
+          type: string
+          enum: [CLIENTE, EQUIPA_FRAUDE_BANCO]
+          default: CLIENTE
+        denunciante_id:
+          type: string
+          description: Pseudónimo de quem denuncia no banco; serve para contar clientes diferentes sobre o mesmo alvo
+
+    Denuncia:
+      type: object
+      required: [denuncia_id, estado, criada_em]
+      properties:
+        denuncia_id:
+          type: string
+        estado:
+          type: string
+          enum: [RECEBIDA, EM_ANALISE, CONFIRMADA, REJEITADA, EXPIRADA]
+        criada_em:
+          type: string
+          format: date-time
+        expira_em:
+          type: string
+          format: date-time
+
+    PedidoContestacao:
+      type: object
+      required: [denuncia_id, motivo]
+      properties:
+        denuncia_id:
+          type: string
+        motivo:
+          type: string
+          maxLength: 500
+
+    TipoAlerta:
+      type: string
+      enum: [CAMPANHA, BENEFICIARIO_CONFIRMADO, PICO_DISPOSITIVOS_NOVOS]
+
+    Alerta:
+      type: object
+      required: [alerta_id, tipo, criado_em, resumo]
+      properties:
+        alerta_id:
+          type: string
+        tipo:
+          $ref: '#/components/schemas/TipoAlerta'
+        vetor:
+          type: string
+        criado_em:
+          type: string
+          format: date-time
+        resumo:
+          type: string
+        denuncias_relacionadas:
+          type: integer
+
+    Erro:
+      type: object
+      required: [codigo, mensagem]
+      properties:
+        codigo:
+          type: string
+        mensagem:
+          type: string

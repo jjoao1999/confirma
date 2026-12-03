@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confirma no Kianda Bank</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE a product demo for bank people and recruiters: calm, exact, nothing oversold
+   IDEA the real banking app on a phone, with the Confirma API's answer laid out beside it like an inspector
+   COLOUR Kianda (fictitious) brand from the PRD: Ocean #073B3A, Primary #008F83, Aqua #BDEDE3;
+          Confirma side: Primary #2457FF, Midnight #0B1220; decision colours only for decisions
+   TYPE Inter for text, JetBrains Mono only for the API's JSON
+   LAYOUT laptop: phone left, scenarios + pillars + JSON right; phone: title, phone, scenarios, pillars, JSON */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1220);--ink:light-dark(#0b1220,#e8edf7);--soft:light-dark(#64748b,#9aa8bf);--line:light-dark(#e2e8f0,#1f2a3d);--panel:light-dark(#f5f7fa,#111a2b);--cf:#2457ff;--ocean:#073b3a;--kb:#008f83;--aqua:#bdede3;--ok:#12805c;--warn:#b7791f;--review:#c2410c;--und:#64748b;--err:#b91c1c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,3.6vw,42px);line-height:1.08;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.sub{color:var(--soft);margin:0;max-width:72ch}
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:clamp(24px,4vw,56px);margin-top:28px;align-items:start}
+.phoneCol{position:sticky;top:16px}
+.phone{width:100%;max-width:360px;margin:0 auto;aspect-ratio:9/18.5;border-radius:44px;background:#05090f;padding:12px;box-shadow:0 1px 0 #ffffff22 inset,0 24px 40px -24px #073b3a66}
+.screen{position:relative;height:100%;border-radius:34px;overflow:hidden;background:#f5f8f7;color:#142321;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;padding:10px 22px 4px;font-size:13px;font-weight:700;color:#fff;background:var(--ocean)}
+.callbar{display:none;background:#12805c;color:#fff;font-size:12px;font-weight:700;text-align:center;padding:3px}
+.callbar.on{display:block}
+.apphead{background:var(--ocean);color:#fff;padding:8px 18px 16px}
+.apphead b{font-size:18px;letter-spacing:-.01em}
+.tag{display:inline-block;font-size:11px;font-weight:700;background:#ffffff22;border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+.saldo{margin-top:8px;font-size:13px;opacity:.85}
+.saldo strong{display:block;font-size:22px;opacity:1;white-space:nowrap}
+.banner{margin:10px 12px 0;background:#fff7e6;border:1px solid #f3d9a4;color:#5c3d00;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4;display:none}
+.banner.on{display:block}
+.body{flex:1;padding:14px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.card{background:#fff;border:1px solid #dfe8e6;border-radius:16px;padding:14px}
+.row{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:4px 0}
+.row span:first-child{color:#5b6a6e}
+.row span:last-child{font-weight:700;text-align:right}
+.big{font-size:26px;font-weight:800;letter-spacing:-.01em}
+.out{color:#b91c1c}
+.lbl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#008f83}
+.ctx{font-size:12px;color:#5b6a6e;display:flex;flex-wrap:wrap;gap:6px}
+.ctx i{font-style:normal;background:#e8f1ef;border-radius:99px;padding:2px 9px}
+.btn{appearance:none;border:0;border-radius:14px;min-height:48px;padding:10px 16px;font:700 16px Inter,sans-serif;cursor:pointer;width:100%}
+.btn:focus-visible,.chip:focus-visible{outline:3px solid #f5b301;outline-offset:2px}
+.primary{background:var(--kb);color:#fff}
+.primary:hover{background:#007a70}
+.ghost{background:#e8f1ef;color:#142321}
+.overlay{position:absolute;inset:0;background:#05090fb3;display:none;align-items:flex-end}
+.overlay.on{display:flex}
+.sheet{background:#fff;width:100%;border-radius:24px 24px 0 0;padding:20px 18px 22px;display:flex;flex-direction:column;gap:12px;animation:up .28s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}.bar i{transition:none!important}}
+.sheet h3{margin:0;font-size:20px;line-height:1.2}
+.sheet p{margin:0;font-size:15px}
+.badge{align-self:flex-start;font-size:12px;font-weight:800;color:#fff;border-radius:99px;padding:3px 10px}
+.done{display:none;flex:1;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:24px}
+.done.on{display:flex}
+.right{display:flex;flex-direction:column;gap:24px}
+h2{font-size:19px;margin:0 0 10px;line-height:1.2}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{appearance:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;min-height:44px;padding:8px 14px;font:600 14px Inter,sans-serif;cursor:pointer;text-align:left}
+.chip b{color:var(--soft);font-weight:700;margin-right:4px}
+.chip[aria-pressed=true]{background:var(--cf);border-color:var(--cf);color:#fff}
+.chip[aria-pressed=true] b{color:#ffffffbb}
+.story{margin:10px 0 0;color:var(--soft);max-width:72ch}
+.verdict{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:14px}
+.verdict strong{font-size:clamp(28px,3.4vw,40px);line-height:1;letter-spacing:-.02em}
+.verdict em{font-style:normal;color:var(--soft)}
+.pillars{display:grid;gap:10px;margin-bottom:12px}
+.pil{display:grid;grid-template-columns:118px minmax(0,1fr) 60px;gap:10px;align-items:center;font-size:14px}
+.bar{height:14px;border-radius:7px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--cf);transition:width .5s}
+.pil span:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td{padding:6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;padding-left:12px}
+td small{display:block;color:var(--soft);font-size:12px}
+.rule{margin:10px 0 0;font-size:14px;color:var(--ink);background:var(--panel);border-left:3px solid var(--cf);padding:8px 12px;border-radius:0 8px 8px 0}
+.json{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+pre{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;font:12.5px/1.5 'JetBrains Mono',ui-monospace,monospace;overflow:auto;max-height:440px}
+.cap{font-size:14px;font-weight:700;margin:0 0 6px}
+.note{font-size:14px;color:var(--soft);border-top:1px solid var(--line);padding-top:14px;margin:0}
+@media(max-width:900px){.json{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.phoneCol{position:static}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<h1>Confirma na app do Kianda Bank</h1>
+<p class="sub">Doze situações da Sandbox, uma de cada vez. Escolha uma e use a app. Ao lado vê o pedido que o banco enviou à API Confirma, os pontos de cada pilar e a recomendação. O Kianda Bank, os clientes, as contas e os valores são fictícios.</p>
+
+<div class="grid">
+  <div class="phoneCol">
+    <div class="phone" aria-label="Telemóvel com a app do Kianda Bank (fictício)">
+      <div class="screen">
+        <div class="status"><span id="hora">14:10</span><span>4G ▮▮▮</span></div>
+        <div class="callbar" id="callbar">Chamada em curso · 03:12</div>
+        <div class="apphead"><b>kianda.</b><span class="tag">fictício</span>
+          <div class="saldo">Saldo disponível<strong>450.000,00 Kz</strong></div></div>
+        <div class="banner" id="banner" role="status"></div>
+        <div class="body" id="appBody"></div>
+        <div class="done" id="done"></div>
+        <div class="overlay" id="overlay"><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="right">
+    <section>
+      <h2>Situações da Sandbox</h2>
+      <div class="chips" id="chips" role="group" aria-label="Escolher situação"></div>
+      <p class="story" id="story"></p>
+    </section>
+    <section aria-live="polite">
+      <h2>Recomendação do Confirma</h2>
+      <div class="verdict"><strong id="decisao"></strong><em id="pontos"></em></div>
+      <div class="pillars" id="pillars"></div>
+      <table><tbody id="motivos"></tbody></table>
+      <p class="rule" id="rule" hidden></p>
+    </section>
+    <section>
+      <h2>Pedido do banco e resposta da API</h2>
+      <div class="json">
+        <div><p class="cap" id="reqcap">POST /v1/risk/evaluate</p><pre id="req"></pre></div>
+        <div><p class="cap" id="rescap">Resposta</p><pre id="res"></pre></div>
+      </div>
+    </section>
+    <p class="note">O motor desta página é uma cópia em JavaScript do motor v1.0 da API Java do Confirma (política 1.0-sandbox) e dá os mesmos resultados nestas situações. Os pontos são regras explicáveis, não probabilidades de fraude. O Confirma recomenda; o Kianda Bank decide e executa. Projeto de portfólio de Product Management de Josimar João; não é um produto em produção nem tem ligação à EMIS ou a bancos reais.</p>
+  </div>
+</div>
+</div></div>
+
+<script>
+{
+//ENGINE-START
+// Cópia fiel de ao.confirma.engine.RiskEngine (v1.0, variante B). Sinal null = desconhecido.
+const T=b=>b===true, F=b=>b===false;
+function evaluate(s,pol){
+  const W=(pol&&pol.weights)||{};
+  const missing=[];
+  if(s.amount==null)missing.push('amount');
+  if(s.type==null)missing.push('transaction_type');
+  if(s.knownRecipient==null)missing.push('known_recipient');
+  const essentialMissing=missing.length>0;
+  for(const [k,v] of [['in_call',s.inCall],['remote_access',s.remoteAccess],['screen_overlay',s.screenOverlay],['sideloaded_app',s.sideloadedApp],['new_device_or_credentials',s.newDeviceOrCredentials],['habitual_amount',s.habitualAmount],['recipient_status',s.recipientStatus]])
+    if(v==null)missing.push(k);
+  const f=[];const add=(code,pillar,points,description)=>f.push({code,pillar,points,description});
+  const merchantExempt=T(s.merchantProfile);
+  if(!merchantExempt&&s.amount!=null&&s.habitualAmount!=null&&s.habitualAmount>0&&s.amount>=3*s.habitualAmount)add('UNUSUAL_SENDER_BEHAVIOR','SENDER',15,'Montante fora do habitual do cliente (≥ 3×)');
+  if(T(s.newDeviceOrCredentials))add('RECENT_ACCESS_CHANGE','SENDER',20,'Dispositivo ou credenciais alterados há menos de 24 h');
+  if(T(s.atypicalFrequency))add('ATYPICAL_FREQUENCY','SENDER',10,'Frequência de operações fora do habitual');
+  if(T(s.inCall))add('CUSTOMER_IN_CALL','SENDER',10,'Cliente em chamada durante a operação (SDK)');
+  const compromised=T(s.remoteAccess)||T(s.screenOverlay)||T(s.sideloadedApp);
+  if(compromised)add('DEVICE_COMPROMISED','SENDER',35,'Acesso remoto, ecrã sobreposto ou app fora da loja oficial (SDK)');
+  const newRecipient=F(s.knownRecipient);
+  if(s.type==='PAYMENT_REQUEST'&&T(s.requestedByThirdParty)&&newRecipient)add('THIRD_PARTY_PAYMENT_REQUEST','TRANSACTION',15,'Pedido de pagamento iniciado por terceiro desconhecido');
+  if(T(s.nearlyEmptiesAccount)&&!merchantExempt)add('UNUSUAL_TRANSACTION_PATTERN','TRANSACTION',10,'Operação de 80% ou mais do saldo');
+  if(T(s.atypicalHour))add('ATYPICAL_HOUR','TRANSACTION',5,'Hora atípica (00h–05h)');
+  if(newRecipient)add('NEW_RECIPIENT','RECIPIENT',5,'Sem relação anterior com o destinatário');
+  const st=s.recipientStatus;
+  if(st==='CONFIRMED_INCIDENT')add('RELEVANT_CONFIRMED_INCIDENT','RECIPIENT',20,'Incidente confirmado envolvendo o destinatário');
+  if(st==='UNDER_INVESTIGATION')add('RECIPIENT_UNDER_INVESTIGATION','RECIPIENT',10,'Destinatário em investigação');
+  if(s.corroboratedReports!=null&&s.corroboratedReports>=2&&st!=='DISMISSED')add('CORROBORATED_FRAUD_REPORTS','RECIPIENT',15,'Duas ou mais denúncias corroboradas');
+  const wApp=W.LINKED_APP_REPORT||0;
+  if(wApp>0&&s.linkedAppReports!=null&&s.linkedAppReports>=1&&s.corroboratedReports!=null&&s.corroboratedReports<2&&!T(s.merchantProfile)&&st!=='DISMISSED')add('LINKED_APP_REPORT','RECIPIENT',wApp,'Denúncia recente feita na app, ligada a um pagamento real');
+  if(T(s.receivingSpike)&&!T(s.merchantProfile))add('RECEIVING_SPIKE','RECIPIENT',10,'Aumento súbito de recebimentos de pessoas novas');
+  const sum=p=>f.filter(x=>x.pillar===p).reduce((a,x)=>a+x.points,0);
+  const S=Math.min(35,sum('SENDER')),Tt=Math.min(25,sum('TRANSACTION')),R=Math.min(40,sum('RECIPIENT')),total=S+Tt+R;
+  let rule=null,rec;
+  const forceReview=T(s.remoteAccess)||(compromised&&newRecipient);
+  if(forceReview){rec='REVIEW';rule='DEVICE_COMPROMISED_REVIEW';}
+  else if(essentialMissing){
+    return {riskScore:null,riskLevel:'UNKNOWN',recommendation:'UNDETERMINED',senderScore:S,transactionScore:Tt,recipientScore:R,riskFactors:f,precedenceRule:null,missingSignals:missing,
+      customerMessage:'Não foi possível avaliar esta operação. O seu banco aplica as regras de segurança habituais.',policyVersion:(pol&&pol.version)||'1.0-sandbox'};
+  } else {
+    rec=total>=60?'REVIEW':total>=30?'WARN':'ALLOW';
+    if(st==='CONFIRMED_INCIDENT'&&newRecipient&&rec==='ALLOW'){rec='WARN';rule='CONFIRMED_INCIDENT_MIN_WARN';}
+  }
+  const level={ALLOW:'LOW',WARN:'MODERATE',REVIEW:'HIGH'}[rec];
+  return {riskScore:total,riskLevel:level,recommendation:rec,senderScore:S,transactionScore:Tt,recipientScore:R,riskFactors:f,precedenceRule:rule,missingSignals:missing,customerMessage:message(rec,f,s),policyVersion:(pol&&pol.version)||'1.0-sandbox'};
+}
+function message(rec,f,s){
+  const has=c=>f.some(x=>x.code===c);
+  if(rec==='ALLOW')return s.type==='PAYMENT_REQUEST'?'Vai pagar este valor. O dinheiro sai da sua conta.':null;
+  if(has('DEVICE_COMPROMISED'))return 'Detetámos uma app a controlar o seu telemóvel. O Multicaixa Express e o seu banco nunca pedem atualizações por notificação ou mensagem. A operação ficou em revisão.';
+  if(has('THIRD_PARTY_PAYMENT_REQUEST'))return 'Atenção: isto é um pagamento seu, não um recebimento. O dinheiro sai da sua conta.';
+  if(has('CUSTOMER_IN_CALL'))return 'Está ao telefone? O seu banco nunca lhe pede transferências nem códigos por chamada. Se alguém lhe disse para ignorar este aviso, é burla.';
+  if(has('CORROBORATED_FRAUD_REPORTS')||has('RELEVANT_CONFIRMED_INCIDENT'))return 'Esta conta foi associada a denúncias de burla. Confirme que conhece o destinatário.';
+  if(has('LINKED_APP_REPORT'))return 'Esta conta foi denunciada há pouco por outro cliente. Pode ser engano, mas confirme que conhece o destinatário antes de enviar.';
+  if(has('UNUSUAL_TRANSACTION_PATTERN'))return 'Vai transferir quase todo o seu saldo para alguém novo. Confirme que é mesmo isto que quer.';
+  return 'Confirme que conhece o destinatário antes de continuar.';
+}
+//ENGINE-END
+//DADOS-START
+const base={type:'TRANSFER',habitualAmount:25800,newDeviceOrCredentials:false,atypicalFrequency:false,inCall:false,remoteAccess:false,screenOverlay:false,sideloadedApp:false,requestedByThirdParty:false,nearlyEmptiesAccount:false,atypicalHour:false,knownRecipient:true,recipientStatus:'NO_KNOWN_INDICATORS',corroboratedReports:0,receivingSpike:false,merchantProfile:false};
+const CEN=[
+ {id:'S01',nome:'Pagar a renda',para:'Dona Rosa · ACC-002',hora:'11:00',valor:24000,canal:'MOBILE_BANKING',ctx:['Destinatário habitual','Valor habitual'],
+  story:'Uma transferência do dia a dia para alguém que o cliente paga todos os meses. O Confirma não deve incomodar: a app segue sem nenhum passo a mais.',
+  s:{...base,amount:24000}},
+ {id:'S02',nome:'Cliente ao telefone com o "banco"',para:'+244 9•• ••• 312 · novo',hora:'14:10',valor:100000,canal:'MCX_EXPRESS',call:true,ctx:['Em chamada','Destinatário novo','≈ 4× o habitual'],
+  story:'Um falso "gestor de conta" liga e pede ao cliente para "proteger o dinheiro" numa conta nova. Logo que a app abre durante a chamada aparece a faixa de alerta (módulo 7). Na transferência, o Confirma recomenda um aviso de um toque, sem pausa.',
+  s:{...base,amount:100000,inCall:true,knownRecipient:false}},
+ {id:'S03',nome:'Destinatário com evidências',para:'ACC-2048 · novo',hora:'09:30',valor:250000,canal:'MOBILE_BANKING',ctx:['≈ 10× o habitual','90% do saldo','Incidente confirmado'],
+  story:'O exemplo TX-000841 das especificações: 250.000 Kz, quase todo o saldo, para uma conta com duas denúncias corroboradas e um incidente confirmado. Pontuação 15 + 10 + 40 = 65: revisão segundo a política do banco.',
+  s:{...base,amount:250000,nearlyEmptiesAccount:true,knownRecipient:false,recipientStatus:'CONFIRMED_INCIDENT',corroboratedReports:2}},
+ {id:'S04',nome:'"Operações por autorizar"',para:'Pedido de "Comprador Lucas" · novo',hora:'10:15',valor:35700,canal:'MCX_EXPRESS',pedido:true,call:true,ctx:['Pedido feito por terceiro','Em chamada'],
+  story:'Um falso comprador diz que já pagou e pede ao vendedor para abrir "Operações por autorizar". É uma cobrança. O ecrã diz sempre "Vai pagar −35.700 Kz" e oferece "Recusar pedido"; com estes sinais, junta um aviso.',
+  s:{...base,type:'PAYMENT_REQUEST',amount:35700,requestedByThirdParty:true,inCall:true,knownRecipient:false}},
+ {id:'S05',nome:'Depois da falsa atualização',para:'AO06 •••• 4471 · novo',hora:'02:40',valor:400000,canal:'MCX_EXPRESS',ctx:['App de acesso remoto ativa','Ecrã sobreposto','02:40'],
+  story:'O cliente instalou uma "atualização" do Multicaixa Express vinda de uma notificação. Uma app controla o telemóvel e tenta esvaziar a conta de madrugada. A regra P0 manda para revisão seja qual for a pontuação, e o banco recebe um alerta de segurança.',
+  s:{...base,amount:400000,remoteAccess:true,screenOverlay:true,nearlyEmptiesAccount:true,atypicalHour:true,knownRecipient:false}},
+ {id:'S06',nome:'Comprovativo falso',para:'Loja da Mena · vendedora',hora:'16:05',verify:true,ctx:['Comprador mostra uma fotografia','Referência PAY-FOTO-77'],
+  story:'Um comprador mostra a fotografia de um comprovativo de 85.000 Kz. Em vez de confiar na imagem, a vendedora verifica o pagamento na fonte bancária. O Confirma só responde CREDITED com confirmação do banco.',
+  verifyReq:{payment_reference:'PAY-FOTO-77',expected_amount:85000,currency:'AOA',recipient_id:'ACC-LOJA-01'}},
+ {id:'S07',nome:'Comerciante legítimo',para:'Supermercado Ngola · novo',hora:'18:20',valor:18500,canal:'MCX_EXPRESS',ctx:['Primeira compra nesta loja','Loja recebe de muitos clientes'],
+  story:'Uma loja recebe pagamentos de muitas pessoas novas, como uma conta-mula receberia. Como o perfil de comerciante é conhecido, o volume não conta como risco por si só (TS-007).',
+  s:{...base,amount:18500,knownRecipient:false,receivingSpike:true,merchantProfile:true}},
+ {id:'S08',nome:'Dados insuficientes',para:'+244 9•• ••• 908 · por resolver',hora:'12:40',valor:40000,canal:'MCX_EXPRESS',ctx:['O banco não conseguiu identificar o destinatário'],
+  story:'O banco não consegue dizer se o destinatário é novo. Sem esse dado essencial, o Confirma responde UNDETERMINED, nunca um falso "seguro", e o banco aplica as regras habituais.',
+  s:{...base,amount:40000,knownRecipient:null}},
+ {id:'S09',nome:'Possível conta-mula',para:'ACC-5512 · nova',hora:'13:05',valor:60000,canal:'MCX_EXPRESS',ctx:['Conta recebe de muitas pessoas novas','2 denúncias corroboradas'],
+  story:'A conta de destino começou a receber de muitas pessoas novas e tem duas denúncias corroboradas, sem perfil de comerciante. O cliente vê um aviso; a equipa de fraude recebe um alerta para abrir um caso.',
+  s:{...base,amount:60000,knownRecipient:false,receivingSpike:true,recipientStatus:'FLAGGED',corroboratedReports:2},alerta:true},
+ {id:'S10',nome:'API indisponível',para:'Kiami · habitual',hora:'20:00',valor:30000,canal:'MOBILE_BANKING',down:true,ctx:['Confirma em baixo'],
+  story:'O motor está em baixo. A API devolve 503 ENGINE_UNAVAILABLE, nunca um ALLOW artificial. O Kianda Bank aplica a sua contingência: aqui, os controlos habituais.',
+  s:{...base,amount:30000}},
+ {id:'S11',nome:'Central de notificações',hora:'10:20',notif:true,ctx:['Campanha de burla publicada','Crédito confirmado pelo banco','Pedido pendente'],
+  story:'Chegaram 10 denúncias de falsa atualização em 6 horas: o Confirma publica uma campanha e avisa o Kianda Bank por webhook assinado. O banco aprova o texto e envia-o aos clientes, junto com as outras notificações. Toque no pedido de pagamento para o abrir.'},
+ {id:'S12',nome:'Botão Denunciar',hora:'14:24',denuncia:true,valor:60000,ctx:['Transferência feita há 12 minutos','Conta denunciada pela primeira vez'],
+  story:'Uma cliente percebe, 12 minutos depois, que o "gestor do banco" era um burlão. Denuncia a operação num toque, dentro da app: não escreve nenhuma conta, o Confirma tira-a da própria operação. Depois veja a vítima seguinte a tentar pagar à mesma conta, com a política 1.1-sandbox aprovada pelo gestor de risco.',
+  s2:{...base,amount:80000,knownRecipient:false,linkedAppReports:1}}
+];
+//DADOS-END
+const LEDGER={'PAY-008421':{status:'CREDITED',amount:85000,recipient:'ACC-002'}};
+const COR={ALLOW:'var(--ok)',WARN:'var(--warn)',REVIEW:'var(--review)',UNDETERMINED:'var(--und)',ERR:'var(--err)'};
+const NOME={ALLOW:'ALLOW · seguir',WARN:'WARN · aviso contextual',REVIEW:'REVIEW · revisão pelo banco',UNDETERMINED:'UNDETERMINED · contingência do banco'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kz=v=>{const [i,d]=v.toFixed(2).split('.');return i.replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+d+' Kz';};
+const $=id=>document.getElementById(id);
+let atual=CEN[0];
+
+function pedido(c){
+  const s=c.s;const o={transaction_id:'TX-'+c.id,transaction_revision:1,sender_id:'ACC-001',recipient_id:c.id==='S03'?'ACC-2048':'ACC-'+c.id,amount:s.amount,currency:'AOA',channel:c.canal,
+    transaction_type:s.type,initiation_type:s.requestedByThirdParty?'THIRD_PARTY_REQUEST':'CUSTOMER_INITIATED',timestamp:'2026-12-01T'+c.hora+':00+01:00',context:{device_reference:'DEV-001'}};
+  if(s.nearlyEmptiesAccount)o.context.balance_ratio=Math.round(s.amount/450000*100)/100;
+  if(s.knownRecipient==null)o.context.recipient_resolved=false;
+  o.context.device_signals={in_call:s.inCall,remote_access:s.remoteAccess,screen_overlay:s.screenOverlay,sideloaded_app:s.sideloadedApp};
+  return o;
+}
+function resposta(c,a){
+  const top=a.riskFactors.length&&a.recommendation!=='ALLOW'?a.riskFactors.reduce((m,x)=>x.points>m.points?x:m).code:null;
+  return {assessment_id:'CFM-'+String(CEN.indexOf(c)+1).padStart(6,'0'),transaction_id:'TX-'+c.id,transaction_revision:1,status:'ASSESSED',risk_score:a.riskScore,risk_level:a.riskLevel,recommendation:a.recommendation,
+    intelligence:{sender:a.senderScore,transaction:a.transactionScore,recipient:a.recipientScore},risk_factors:a.riskFactors.map(x=>x.code),precedence_rule:a.precedenceRule,
+    data_quality:{required_fields_complete:a.recommendation!=='UNDETERMINED',unknown_signals:a.missingSignals},
+    presentation:{operation_direction:'OUTGOING',operation_label:c.s.type,warning_code:c.s.type==='PAYMENT_REQUEST'?'PAYMENT_NOT_RECEIPT':top,confirmation_action:c.s.type==='PAYMENT_REQUEST'?'PAY':'TRANSFER',customer_message:a.customerMessage},
+    policy_version:a.policyVersion};
+}
+function verificar(r){const p=LEDGER[r.payment_reference];
+  return p?{verification_id:'VER-000001',payment_status:p.status,amount_match:p.amount===r.expected_amount,recipient_match:p.recipient===r.recipient_id,verified_amount:p.amount,currency:'AOA',source:'BANK_CONFIRMED'}
+          :{verification_id:'VER-000001',payment_status:'NOT_FOUND',currency:'AOA',source:'BANK_CONFIRMED'};}
+
+function render(){
+  const c=atual;fechar();
+  $('chips').innerHTML=CEN.map(x=>`<button class="chip" data-id="${x.id}" aria-pressed="${x===c}"><b>${x.id}</b>${esc(x.nome)}</button>`).join('');
+  $('story').textContent=c.story;$('hora').textContent=c.hora;
+  $('callbar').classList.toggle('on',!!c.call);
+  const ban=$('banner');ban.classList.toggle('on',!!c.call);
+  ban.innerHTML=c.call?'<b>Está ao telefone?</b> O Kianda Bank nunca lhe pede códigos nem transferências por chamada. Se alguém lhe disse para ignorar este aviso, é burla.':'';
+  $('appBody').style.display='flex';$('done').classList.remove('on');
+  $('rule').hidden=true;
+  if(c.verify)return renderVerify(c);
+  if(c.notif)return renderNotif(c);
+  if(c.denuncia)return renderDenuncia(c);
+  const a=evaluate(c.s);
+  // telemóvel
+  const ctx=`<div class="ctx">${c.ctx.map(t=>`<i>${esc(t)}</i>`).join('')}</div>`;
+  if(c.pedido){
+    $('appBody').innerHTML=`<div class="card"><div class="lbl">Pedido de pagamento</div><div class="big out">−${esc(kz(c.valor))}</div>
+      <p style="margin:6px 0 0;font-size:14px"><b>Saída de dinheiro.</b> Vai pagar este valor. Não está a receber dinheiro.</p>
+      <div class="row"><span>Vai pagar a</span><span>${esc(c.para)}</span></div><div class="row"><span>Canal</span><span>MCX Express (simulado)</span></div></div>
+      ${ctx}<div style="flex:1"></div><button class="btn primary" id="go">Pagar ${esc(kz(c.valor))}</button><button class="btn ghost" id="refuse">Recusar pedido</button>`;
+    $('refuse').onclick=()=>final(true,'Pedido recusado. O dinheiro não saiu da sua conta.');
+  } else {
+    $('appBody').innerHTML=`<div class="card"><div class="lbl">Transferência</div><div class="row"><span>Para</span><span>${esc(c.para)}</span></div>
+      <div class="row"><span>Montante</span><span>${esc(kz(c.valor))}</span></div><div class="row"><span>Canal</span><span>${c.canal==='MCX_EXPRESS'?'MCX Express (simulado)':'App Kianda'}</span></div></div>
+      ${ctx}<div style="flex:1"></div><button class="btn primary" id="go">Transferir ${esc(kz(c.valor))}</button>`;
+  }
+  // inspetor
+  $('reqcap').textContent='POST /v1/risk/evaluate';
+  $('req').textContent=JSON.stringify(pedido(c),null,2);
+  if(c.down){
+    $('decisao').textContent='503 · ENGINE_UNAVAILABLE';$('decisao').style.color=COR.ERR;
+    $('pontos').textContent='sem avaliação, nunca um ALLOW artificial';$('pillars').innerHTML='';
+    $('motivos').innerHTML='<tr><td>O banco aplica a sua política de contingência</td><td>—</td></tr>';
+    $('rescap').textContent='Resposta · HTTP 503';
+    $('res').textContent=JSON.stringify({error:{code:'ENGINE_UNAVAILABLE',message:'Motor indisponível. Aplique a política de contingência do banco.',field:null,request_id:'REQ-000010',retryable:true}},null,2);
+    $('go').onclick=()=>contingencia();return;
+  }
+  $('rescap').textContent='Resposta · HTTP 200';
+  $('decisao').textContent=NOME[a.recommendation];$('decisao').style.color=COR[a.recommendation];
+  $('pontos').textContent=a.riskScore==null?'sem pontuação: faltam dados essenciais':a.riskScore+' de 100 pontos';
+  $('pillars').innerHTML=[['Quem envia',a.senderScore,35],['A operação',a.transactionScore,25],['Quem recebe',a.recipientScore,40]]
+    .map(([n,v,m])=>`<div class="pil"><span>${n}</span><div class="bar"><i style="width:${v/m*100}%"></i></div><span>${v}/${m}</span></div>`).join('');
+  $('motivos').innerHTML=a.riskFactors.length?a.riskFactors.map(x=>`<tr><td>${esc(x.description)}<small>${x.code}</small></td><td>+${x.points}</td></tr>`).join('')
+    :`<tr><td>${a.recommendation==='UNDETERMINED'?'Destinatário por resolver: dado essencial em falta':'Nenhum indicador de risco'}</td><td>0</td></tr>`;
+  if(a.precedenceRule){$('rule').hidden=false;$('rule').textContent=a.precedenceRule==='DEVICE_COMPROMISED_REVIEW'
+    ?'Regra P0 aplicada: telemóvel comprometido → REVIEW, seja qual for a pontuação. O banco recebe um alerta DEVICE_COMPROMISE.'
+    :'Regra aplicada: um incidente confirmado nunca passa em silêncio (mínimo WARN).';}
+  else if(c.alerta){$('rule').hidden=false;$('rule').textContent='Alerta MEDIUM criado para a equipa de fraude do Kianda Bank: destinatário com indicadores de conta-mula. Uma relação financeira não prova fraude; a conclusão é de um analista.';}
+  $('res').textContent=JSON.stringify(resposta(c,a),null,2);
+  $('go').onclick=()=>reagir(c,a);
+}
+
+function renderVerify(c){
+  $('appBody').innerHTML=`<div class="card"><div class="lbl">Verificar pagamento</div><div class="row"><span>Referência</span><span>${esc(c.verifyReq.payment_reference)}</span></div>
+    <div class="row"><span>Valor esperado</span><span>${esc(kz(c.verifyReq.expected_amount))}</span></div><div class="row"><span>Conta</span><span>Loja da Mena</span></div></div>
+    <div class="ctx">${c.ctx.map(t=>`<i>${esc(t)}</i>`).join('')}</div><div style="flex:1"></div><button class="btn primary" id="go">Verificar no banco</button>`;
+  const r=verificar(c.verifyReq);
+  $('reqcap').textContent='POST /v1/payments/verify';$('req').textContent=JSON.stringify(c.verifyReq,null,2);
+  $('rescap').textContent='Resposta · HTTP 200';$('res').textContent=JSON.stringify(r,null,2);
+  $('decisao').textContent=r.payment_status;$('decisao').style.color=COR.REVIEW;
+  $('pontos').textContent='verificação na fonte bancária, não na imagem';$('pillars').innerHTML='';
+  $('motivos').innerHTML='<tr><td>Nenhum crédito com esta referência no Kianda Bank</td><td>—</td></tr><tr><td>Só há CREDITED com confirmação bancária</td><td>—</td></tr>';
+  $('go').onclick=()=>final(false,'Pagamento não encontrado. Não entregue o produto.');
+}
+
+function renderNotif(c){
+  const item=(cor,tit,txt,quando,extra)=>`<div class="card" style="display:flex;gap:10px;align-items:flex-start;padding:12px${extra||''}"><span style="width:10px;height:10px;border-radius:50%;background:${cor};margin-top:6px;flex:none"></span><div style="flex:1"><div class="row" style="padding:0"><span style="color:#142321;font-weight:700">${tit}</span><span style="font-weight:500;color:#5b6a6e;font-size:12px">${quando}</span></div><div style="font-size:13px;color:#33413f;line-height:1.4">${txt}</div></div></div>`;
+  $('appBody').innerHTML=`<div class="lbl">Notificações</div>
+    ${item('#b91c1c','Alerta de segurança','Há uma vaga de mensagens falsas a pedir para atualizar o Multicaixa Express. O seu banco e o MCX Express nunca pedem atualizações por notificação ou link.','09:15')}
+    ${item('#12805c','Transferência recebida','<b>+85.000,00 Kz</b> de Kiami. Crédito confirmado pelo Kianda Bank.','08:42')}
+    <button class="btn" id="go" style="text-align:left;padding:0;background:none;min-height:0">${item('#b7791f','Pedido de pagamento','<b class="out">−35.700,00 Kz</b> · aguarda autorização. Se aceitar, o dinheiro sai da sua conta: não é um recebimento.','10:15',';border-color:#f3d9a4')}</button>
+    <div style="flex:1"></div>`;
+  $('reqcap').textContent='GET /v1/notifications';
+  $('req').textContent=JSON.stringify({data:[
+    {notification_id:'NTF-000003',notification_type:'FRAUD_CAMPAIGN',priority:'HIGH',title:'Alerta de segurança',message:'Há uma vaga de mensagens falsas a pedir para atualizar o Multicaixa Express. O seu banco e o MCX Express nunca pedem atualizações por notificação ou link.',target_scope:'INSTITUTION',status:'READY_FOR_DELIVERY'},
+    {notification_id:'NTF-000002',notification_type:'PAYMENT_REQUEST',priority:'MEDIUM',title:'Pedido de pagamento',message:'Pedido de pagamento de 35.700,00 Kz. Se aceitar, o dinheiro sai da sua conta: não é um recebimento.',target_scope:'CUSTOMER',target_customer_id:'ACC-001',transaction_id:'TX-S04',status:'READY_FOR_DELIVERY'}]},null,2);
+  $('rescap').textContent='Webhook recebido pelo Kianda Bank';
+  $('res').textContent='POST /webhooks/confirma\nX-Confirma-Event-Id: EVT-000005\nX-Confirma-Timestamp: 1796126400\nX-Confirma-Signature: sha256=<HMAC do timestamp + corpo>\n\n'+JSON.stringify({event_id:'EVT-000005',event_type:'security.campaign.published',event_version:'1.0',occurred_at:'2026-12-01T08:15:00Z',data:{campaign_id:'CMP-0001',fraud_type:'FAKE_APP_UPDATE',reports_6h:10}},null,2);
+  $('decisao').textContent='Campanha publicada';$('decisao').style.color=COR.REVIEW;
+  $('pontos').textContent='10 denúncias do mesmo tipo em 6 horas';$('pillars').innerHTML='';
+  $('motivos').innerHTML='<tr><td>O Confirma recomenda o texto; o Kianda Bank aprova e entrega pelo seu canal</td><td>—</td></tr><tr><td>Webhook assinado (HMAC-SHA256): o banco valida a assinatura, a hora e ignora repetidos</td><td>—</td></tr><tr><td>Uma só campanha por tipo em cada 6 horas</td><td>—</td></tr><tr><td>"Transferência recebida" só aparece com crédito confirmado pelo banco</td><td>—</td></tr>';
+  $('go').onclick=()=>{atual=CEN.find(x=>x.id==='S04');render();};
+}
+// ---- S12: botão Denunciar na app (API v1.4) ----
+let faseS12='movimentos';
+const POL11={version:'1.1-sandbox',weights:{LINKED_APP_REPORT:10}};
+function renderDenuncia(c){
+  const mov=(t,sub,v,extra)=>`<div class="card" style="padding:12px${extra||''}"><div class="row" style="padding:0"><span style="color:#142321;font-weight:700">${t}</span><span class="${v.startsWith('−')?'out':''}" style="font-weight:700">${v}</span></div><div style="font-size:12.5px;color:#5b6a6e">${sub}</div>`;
+  if(faseS12==='movimentos'){
+    $('appBody').innerHTML=`<div class="lbl">Movimentos de hoje</div>
+      ${mov('Para ACC-7731 · novo','14:12 · MCX Express (simulado)','−60.000,00 Kz',';border-color:#f3d9a4')}<button class="btn ghost" id="go" style="margin-top:8px">Denunciar esta operação</button></div>
+      ${mov('Dona Rosa · ACC-002','11:00 · renda','−24.000,00 Kz')}</div>
+      ${mov('Kiami','08:42 · crédito confirmado','+85.000,00 Kz')}</div><div style="flex:1"></div>`;
+    $('reqcap').textContent='Ainda nada enviado';$('req').textContent='// A cliente vai tocar em "Denunciar esta operação".\n// O banco só envia o identificador da avaliação (assessment_id) e o tipo de burla.';
+    $('rescap').textContent='Resposta';$('res').textContent='';
+    $('decisao').textContent='Denúncia em 1 toque';$('decisao').style.color=COR.REVIEW;
+    $('pontos').textContent='a denúncia que chega amanhã não protege a vítima de hoje';$('pillars').innerHTML='';
+    $('motivos').innerHTML='<tr><td>Na avaliação retrospetiva (simulada), as denúncias chegavam 2 a 48 horas depois: tarde demais para as vítimas seguintes da mesma conta-mula</td><td>—</td></tr><tr><td>O botão fica junto à operação: a conta denunciada vem da operação, nunca é escrita pelo cliente</td><td>—</td></tr>';
+    $('go').onclick=()=>{
+      sheet(`<span class="badge" style="background:#073b3a">Kianda Bank · denunciar</span><h3 id="sheetTitle">O que aconteceu?</h3>
+      <button class="btn ghost" data-t="SOCIAL_ENGINEERING">Ligaram-me a fingir ser do banco</button><button class="btn ghost" data-t="COMMERCE_SCAM">Comprei e não recebi</button><button class="btn ghost" data-t="OTHER">Outra situação</button>`);
+      $('sheet').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>enviarDenuncia(b.dataset.t));
+    };
+    return;
+  }
+  // fase 'vitima': outra cliente tenta pagar à mesma conta
+  const a=evaluate(c.s2,POL11), sem=evaluate(c.s2);
+  $('hora').textContent='15:05';
+  $('appBody').innerHTML=`<div class="card"><div class="lbl">Transferência · outra cliente</div><div class="row"><span>Para</span><span>ACC-7731 · novo</span></div>
+    <div class="row"><span>Montante</span><span>${esc(kz(80000))}</span></div><div class="row"><span>Canal</span><span>MCX Express (simulado)</span></div></div>
+    <div class="ctx"><i>Destinatário novo</i><i>≈ 3× o habitual</i></div><div style="flex:1"></div><button class="btn primary" id="go">Transferir ${esc(kz(80000))}</button>`;
+  const o=pedido({...c,id:'S12B',canal:'MCX_EXPRESS',hora:'15:05',s:c.s2});o.sender_id='ACC-014';o.recipient_id='ACC-7731';
+  $('reqcap').textContent='POST /v1/risk/evaluate';$('req').textContent=JSON.stringify(o,null,2);
+  $('rescap').textContent='Resposta · HTTP 200';$('res').textContent=JSON.stringify({...resposta({...c,id:'S12B',s:c.s2},a),assessment_id:'CFM-000014',mode:'LIVE'},null,2);
+  $('decisao').textContent=NOME[a.recommendation];$('decisao').style.color=COR[a.recommendation];
+  $('pontos').textContent=a.riskScore+' de 100 pontos · sem a denúncia seriam '+sem.riskScore+' ('+sem.recommendation+')';
+  $('pillars').innerHTML=[['Quem envia',a.senderScore,35],['A operação',a.transactionScore,25],['Quem recebe',a.recipientScore,40]]
+    .map(([n,v,m])=>`<div class="pil"><span>${n}</span><div class="bar"><i style="width:${v/m*100}%"></i></div><span>${v}/${m}</span></div>`).join('');
+  $('motivos').innerHTML=a.riskFactors.map(x=>`<tr><td>${esc(x.description)}<small>${x.code}</small></td><td>+${x.points}</td></tr>`).join('');
+  $('rule').hidden=false;$('rule').textContent='Política 1.1-sandbox: proposta pelo analista, aprovada por um gestor de risco que não a propôs. Uma denúncia sozinha vale no máximo 15 pontos e nunca leva a revisão; não conta contra comerciantes.';
+  $('go').onclick=()=>reagir({...c,pedido:false},a);
+}
+function enviarDenuncia(tipo){
+  fechar();
+  const req={assessment_id:'CFM-000013',fraud_type:tipo};
+  const res={report_id:'FRD-000003',transaction_id:'TX-S12',reported_account_id:'ACC-7731',fraud_type:tipo,source:'IN_APP',status:'RECEIVED',verification_status:'UNVERIFIED',
+    created_at:'2026-12-01T13:24:00Z',assessment_id:'CFM-000013',linked_to_transaction:true,minutes_since_transaction:12};
+  $('reqcap').textContent='POST /v1/fraud/reports/in-app';$('req').textContent=JSON.stringify(req,null,2);
+  $('rescap').textContent='Resposta · HTTP 201';$('res').textContent=JSON.stringify(res,null,2);
+  $('decisao').textContent='Denúncia ligada à operação';$('pontos').textContent='12 minutos depois do pagamento';
+  $('motivos').innerHTML='<tr><td>A conta ACC-7731 vem da operação; ninguém denuncia uma conta qualquer por vingança</td><td>—</td></tr><tr><td>Uma denúncia sozinha fica UNVERIFIED: não é prova e não bloqueia ninguém</td><td>—</td></tr><tr><td>Duas denúncias de operações diferentes corroboram-se e a conta fica FLAGGED</td><td>—</td></tr><tr><td>A cliente recebe uma notificação REPORT_RECEIVED com os próximos passos</td><td>—</td></tr>';
+  $('appBody').style.display='none';const d=$('done');d.classList.add('on');
+  d.innerHTML=`<svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="26" fill="#12805c"/><path d="M17 29l8 8 15-17" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
+    <h3 style="margin:0;font-size:18px">Denúncia recebida</h3><p style="margin:4px 0 0;font-size:14px;color:#33413f;max-width:30ch">Já estamos a proteger outros clientes. Para tentar recuperar o dinheiro, contacte o Kianda Bank pelos canais oficiais. Nunca partilhe códigos com quem lhe ligar a oferecer ajuda.</p>
+    <button class="btn primary" id="next" style="margin-top:12px">Ver a vítima seguinte</button>`;
+  $('next').onclick=()=>{faseS12='vitima';$('done').classList.remove('on');$('appBody').style.display='flex';renderDenuncia(atual);};
+}
+function fechar(){$('overlay').classList.remove('on');}
+function final(ok,txt){fechar();$('appBody').style.display='none';const d=$('done');d.classList.add('on');
+  d.innerHTML=`<svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="26" fill="${ok?'#12805c':'#b91c1c'}"/><path d="${ok?'M17 29l8 8 15-17':'M19 19l18 18M37 19L19 37'}" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
+  <h3 style="margin:0;font-size:18px">${esc(txt)}</h3><button class="btn ghost" id="again" style="margin-top:12px">Voltar ao início</button>`;$('again').onclick=()=>{faseS12='movimentos';render();};}
+function sheet(html){$('sheet').innerHTML=html;$('overlay').classList.add('on');const b=$('sheet').querySelector('.btn');if(b)b.focus();}
+function contingencia(){sheet(`<span class="badge" style="background:#64748b">Kianda Bank · contingência</span><h3 id="sheetTitle">Confirmação habitual</h3>
+  <p>A verificação de segurança adicional está indisponível. O Kianda Bank aplica os controlos habituais: introduza o código que recebeu por SMS.</p>
+  <button class="btn primary" id="ok">Introduzir código (demo)</button><button class="btn ghost" id="no">Cancelar</button>`);
+  $('ok').onclick=()=>final(true,'Enviada com os controlos habituais do banco');$('no').onclick=()=>final(false,'Operação cancelada');}
+
+function reagir(c,a){
+  const acao=c.pedido?'Pagamento enviado':'Transferência enviada';
+  if(a.recommendation==='ALLOW')return final(true,acao);
+  if(a.recommendation==='UNDETERMINED')return contingencia();
+  const cab=`<span class="badge" style="background:${COR[a.recommendation]}">Kianda Bank · protegido por Confirma</span>`;
+  if(a.recommendation==='WARN'){
+    sheet(`${cab}<h3 id="sheetTitle">Antes de continuar</h3><p>${esc(a.customerMessage)}</p>
+      <button class="btn ghost" id="no">${c.pedido?'Recusar pedido':'Cancelar'}</button><button class="btn primary" id="ok">${c.pedido?'Pagar mesmo assim':'Continuar'}</button>`);
+    $('no').onclick=()=>final(false,c.pedido?'Pedido recusado. O dinheiro não saiu da sua conta.':'Operação cancelada');
+    $('ok').onclick=()=>final(true,acao);return;
+  }
+  sheet(`${cab}<h3 id="sheetTitle">Operação em revisão</h3><p>${esc(a.customerMessage)}</p>
+    <p style="font-size:14px;color:#5b6a6e">O dinheiro não saiu da sua conta. O Kianda Bank vai rever esta operação segundo a sua política e avisa-o em Notificações.</p>
+    <button class="btn ghost" id="no">Entendi</button>`);
+  $('no').onclick=()=>final(false,'Operação em revisão pelo banco');
+}
+
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;atual=CEN.find(x=>x.id===b.dataset.id);faseS12='movimentos';render();});
+render();
+}
+</script>
+</body>
+</html>

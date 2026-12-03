@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  nucleo:
+    name: Núcleo (motor, API, retrospetiva)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Testes do núcleo
+        run: scripts/testes.sh
+      - name: Avaliação retrospetiva (semente 7777)
+        run: scripts/retrospetiva.sh 7777 && cat core/resultados/retrospetiva-7777/relatorio.md
+
+  spring:
+    name: Spring Boot (Maven)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Compilar e testar
+        run: mvn -B verify
+
+  contrato:
+    name: Contrato OpenAPI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install openapi-spec-validator
+      - run: openapi-spec-validator api/confirma-api.yaml
