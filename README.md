@@ -54,7 +54,7 @@ flowchart LR
 - **Governança de políticas**: o analista propõe, vê o impacto antes, e só um gestor que não propôs aprova. A mudança vale apenas para avaliações novas. Duas regras de segurança nenhuma política desliga.
 - **Modo sombra e métricas de piloto**: o banco pode ligar o Confirma ao tráfego real sem mostrar nada ao cliente, e medir deteção, falsos alarmes, fricção e tempo até à denúncia.
 - **Avaliação retrospetiva**: reproduz um histórico bancário por ordem cronológica, como se o Confirma já estivesse ligado. É o primeiro teste que se faria com dados reais de um banco.
-- **Demo interativa**: [`demo/index.html`](demo/index.html), com 12 situações. O motor da demo é uma cópia em JavaScript e dá os mesmos resultados que o Java.
+- **Demo interativa**: [`demo/index.html`](demo/index.html), com 13 situações. O motor da demo é uma cópia em JavaScript e dá os mesmos resultados que o Java. O bloqueio das transferências (S13) é uma proposta que ainda só existe na demo.
 
 ## Resultados (ambiente simulado)
 

@@ -15,7 +15,7 @@ O Confirma é uma camada antiburla que os bancos angolanos ligam à sua app atra
 | --- | --- |
 | Para quem | Bancos comerciais angolanos (quem paga) e os clientes da app e do Multicaixa Express (quem usa). Modelo B2B2C. |
 | Forma | API + SDK móvel + painel do banco + rede de sinais entre bancos |
-| Estado | API v0.3 a funcionar em Java, testada e calibrada em simulação. Demo pública com o Kianda Bank (fictício). |
+| Estado | API v1 a funcionar em Java, com 215 testes a passar e avaliada em simulação. Demo pública com o Kianda Bank (fictício), com 13 situações. |
 | Objetivo do projeto | Caso prático da transição do Josimar João para Product Manager, construído em público no LinkedIn, do problema ao MVP testado. |
 | Princípio | Proteger sem atrapalhar: o cliente legítimo não deve dar pela existência do Confirma. |
 
@@ -314,7 +314,7 @@ Os dados continuam a ser fictícios e os cenários de burla foram construídos c
 
 **Limite honesto:** os cenários de burla foram construídos com os sinais que o motor procura, por isso a deteção está otimista. Só dados reais de um banco piloto dirão o valor verdadeiro.
 
-**Demo:** [demo/index.html](../demo/index.html) – seis cenários clicáveis, com o mesmo motor da API (paridade Java/JavaScript verificada em 6 de 6 cenários).
+**Demo:** [demo/index.html](../demo/index.html) – 13 situações clicáveis. O motor da demo é uma cópia em JavaScript do motor da API v1; o bloqueio das transferências (S13) é uma proposta que ainda só existe na demo.
 
 ## Experiência do cliente: modelo sem fricção (em revisão)
 
@@ -588,7 +588,7 @@ Nota: com as contas antigas incluídas, a deteção geral da retrospetiva passa 
 - [ ] Entrevistas com 5 vítimas e 5 comerciantes (o que gerou confiança, que operação pensavam fazer, como verificam pagamentos)
 - [ ] Conversas com 3 profissionais da banca (sinais disponíveis antes da liquidação, contas-mula, se os bancos ligam aos clientes, falsos positivos e partilha de dados)
 - [ ] Rever o enquadramento legal com um jurista
-- [ ] Migrar a API para Spring Boot
+- [x] Migrar a API para Spring Boot
 - [ ] Melhorar a deteção de "Operações por autorizar" e de fraude no comércio (as mais fracas na simulação)
 
 **Sequência até um piloto (relatório v0.2)**
