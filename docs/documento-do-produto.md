@@ -113,11 +113,13 @@ Nenhuma lei encontrada proíbe o Confirma, mas todas impõem condições. Regra 
 
 **A acompanhar:** a revisão da Lei 22/11 esteve em consulta pública (março–abril de 2025) e ainda não foi aprovada. Tudo tem de ser validado com um jurista e com a APD antes de qualquer piloto.
 
-## Lógica do motor de risco (v0.3)
+## Histórico: lógica do motor de risco v0.3
+
+> **Apenas histórico.** Esta secção descreve o motor v0.3, que já não está em uso. A API e a demo usam o motor v1.0, com três pilares (quem envia, a operação e quem recebe) e quatro resultados: ALLOW, WARN, REVIEW e UNDETERMINED.
 
 Cada sinal de burla vale pontos; a soma (máximo 100) dá a decisão. Regras fixas podem subir a decisão, nunca descer. Uma operação normal – beneficiário conhecido, telemóvel habitual, montante normal – soma 0 pontos e passa em silêncio.
 
-**Regras de leitura (relatório v0.2):** os pontos são regras explicáveis, não probabilidades de fraude. Um sinal ausente significa desconhecido, não "não" – o motor atual trata-o como "não" e tem de ser corrigido. Os pesos só ficam válidos depois de calibrados com resultados históricos autorizados de um banco.
+**Regras de leitura (relatório v0.2):** os pontos são regras explicáveis, não probabilidades de fraude. Um sinal ausente significa desconhecido, não "não" – o motor v0.3 tratava-o como "não"; o motor v1.0 já o trata como desconhecido. Os pesos só ficam válidos depois de calibrados com resultados históricos autorizados de um banco.
 
 **Sinais e pontos**
 
@@ -142,7 +144,7 @@ Cada sinal de burla vale pontos; a soma (máximo 100) dá a decisão. Regras fix
 
 Combinações dão bónus de +15: chamada falsa (em chamada + beneficiário novo + montante ≥ 3×) e esvaziar a conta (dispositivo novo + ≥ 80% do saldo + beneficiário novo).
 
-**Decisão (v0.3, ainda em vigor no código)**
+**Decisão (v0.3, histórico)**
 
 | Pontos | Decisão | O que o cliente vê |
 | --- | --- | --- |
